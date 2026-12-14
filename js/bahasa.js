@@ -1,4 +1,6 @@
 window.KAMUS_EN = {
+  "Debit floodway {0} m³/s masih di bawah kapasitas pipa {1} m³/s: ruas atas pipa mengalir tidak penuh (udara masuk lewat mulut pipa, tidak ada tekanan negatif). Pipa penuh bertekanan mulai jarak {2} m, tekanan terkecil di atas puncak pipa {3} m.": "Floodway discharge {0} m³/s is still below the pipe capacity {1} m³/s: the upper reach of the pipe flows partly full (air enters through the pipe mouth, no negative pressure). The pipe is full and pressurised from chainage {2} m, with a minimum pressure head above the pipe crown of {3} m.",
+  "Debit floodway {0} m³/s masih di bawah kapasitas pipa {1} m³/s: pipa mengalir tidak penuh (udara masuk lewat mulut pipa, tidak ada tekanan negatif).": "Floodway discharge {0} m³/s is still below the pipe capacity {1} m³/s: the pipe flows partly full (air enters through the pipe mouth, no negative pressure).",
   "Bendungan H10": "H10 flood control weir",
   "Bendung pengendali banjir Latuppa H 10 m": "Latuppa flood control weir H 10 m",
   "Bendung pengendali banjir beton": "Concrete flood control weir",

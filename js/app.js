@@ -564,11 +564,21 @@
       // tanpa debit: pipa hanya terisi air laut di ujung bawah (di bawah muka laut desain)
       const W = alir ? g.w.map((p) => p.slice()) : g.w.map(([x, z]) => [x, S.zl > zAt(g.s, x) + 0.01 ? Math.min(z, S.zl) : -99]); // di atas muka laut pipa kosong (tidak digambar)
       const ujung = S.L + 0.5; // pipa berakhir di rumah PLTMH (x = L), sesudahnya saluran buang terbuka
-      const H = alir ? g.s.filter(([x]) => x <= ujung).map(([x]) => [x, hgl(x)]) : null;
-      let pmin = Infinity; if (alir) for (const [x, z] of (S.hglR ? g.w : g.a)) if (x <= ujung) pmin = Math.min(pmin, hgl(x) - z); // Excel revisi 1G: tinggi tekanan di puncak dalam
+      // floodway baru: bila muka kolam inlet (kebutuhan tinggi tekan pada debit kecil) di bawah puncak dalam pipa, ruas atas mengalir tidak penuh
+      // (udara masuk lewat mulut pipa, tekanan atmosfer, bukan negatif); garis tekanan dan tekanan terkecil hanya di ruas yang penuh bertekanan
+      const penuh = !S.hglR || !alir || zk >= zAt(g.w, 0) - 0.01;
+      const H = alir ? g.s.filter(([x]) => x <= ujung).map(([x]) => { const h = hgl(x); return [x, S.hglR && h < zAt(g.w, x) ? -99 : h]; }) : null;
+      if (alir && !penuh) { // ruas tidak penuh: kedalaman relatif dari rumus Manning penampang kotak bujur sangkar, Q/Q_penuh = r·(r/(1+2r))^(2/3)/(1/3)^(2/3)
+        const qr = Math.min(1, Q / S.Qd), f = (r) => r * Math.pow(r / (1 + 2 * r), 2 / 3) / Math.pow(1 / 3, 2 / 3);
+        let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (f(m) < qr) lo = m; else hi = m; }
+        const rr = Math.max(0.08, (lo + hi) / 2);
+        for (const p of W) { const x = p[0]; if (x <= ujung && hgl(x) < zAt(g.w, x)) { const zb = zAt(g.s, x); p[1] = zb + rr * (p[1] - zb); } }
+      }
+      let pmin = Infinity, xPenuh = NaN; if (alir) for (const [x, z] of (S.hglR ? g.w : g.a)) if (x <= ujung) { const p = hgl(x) - z; if (S.hglR && p < 0) continue; if (!isFinite(xPenuh)) xPenuh = x; pmin = Math.min(pmin, p); } // Excel revisi 1G: tinggi tekanan di puncak dalam
+      if (alir && S.hglR && !isFinite(pmin)) pmin = 0;
       const info = alir ? TF('Debit sungai {0} m³/s, muka sungai +{1} m, debit floodway {2} m³/s, daya PLTMH {3} kW', fmt(Qs, 1), fmt(zr, 2), fmt(Q, 2), fmt(P, 0))
         : TF('Debit sungai {0} m³/s, muka sungai +{1} m masih di bawah mercu inlet +{2} m: floodway belum menerima air', fmt(Qs, 1), fmt(zr, 2), fmt(S.zm, 2));
-      return { W, H, Q, Qs, zr, P, alir, pmin, tingkat: zr, info };
+      return { W, H, Q, Qs, zr, P, alir, pmin, penuh, xPenuh, tingkat: zr, info };
     }
   }
   function kedalamanManning(Q) {
@@ -817,7 +827,7 @@
     let xMuka = null; if (j === 'bendungan') { const hh = air.tingkat; const s0 = L.s; for (let x = s0[1][0] - 0.5; x < s0[1][0] + 30; x += 0.02) if (zAt(s0, x) >= hh) { xMuka = x; break; } }
     for (let k = 0; k <= n; k++) {
       const x = view.x0 + (view.x1 - view.x0) * k / n;
-      if (j === 'floodway') { const zs = zAt(L.s, x), zw = zAt(L.w, x), zl = st.ser.zl; out.push([x, air.alir ? zw : zl > zs + 0.01 ? Math.min(zw, zl) : -99]); continue; } // pipa penuh, atau kosong kecuali ujung di bawah muka laut
+      if (j === 'floodway') { const zs = zAt(L.s, x), zw = zAt(L.w, x), zl = st.ser.zl; out.push([x, air.alir ? (air.penuh === false ? Math.min(zw, zAt(W, x)) : zw) : zl > zs + 0.01 ? Math.min(zw, zl) : -99]); continue; } // pipa penuh, atau kosong kecuali ujung di bawah muka laut
       let top = zAt(W, x, 'r'); if (xMuka !== null && x <= xMuka) top = air.tingkat;
       if (j === 'bendungan' && st.lubang && x > st.lubang.x1 && (air.O || 0) > 0.01) { // kolam olak selalu penuh sampai ambang, lalu air mengalir terus ke hilir
         const kO = Math.min(1, air.O / Math.max(1, st.ser.Omax)); const dmin = 0.15 + 0.6 * Math.pow(kO, 2 / 3); const xk = st.lubang.xKaki;
@@ -1260,7 +1270,7 @@
       if (!atas) continue;
       if (bw === 'base') bawah = L.e ? gabungMaks(L.s, L.e) : L.s;
       else bawah = bw ? L[bw] : null;
-      if (gaya === 'air' && b.jenis === 'floodway' && !air.alir) { pita(L.w, L.s, 'udara'); } // pipa kosong: rongga di dalam pipa
+      if (gaya === 'air' && b.jenis === 'floodway' && (!air.alir || air.penuh === false)) { pita(L.w, L.s, 'udara'); } // pipa kosong: rongga di dalam pipa
       if (gaya === 'air' && meluap) { ctx.save(); pita(atas, bawah, 'air'); ctx.restore(); }
       else pita(atas, bawah, gaya);
     }
@@ -1670,7 +1680,7 @@
     garis([[xa, S.zm], [xa + d, S.zm]], '#6a1b9a', 1.4, [5, 4]); { const zp = (y) => (y - view.Z(0)) / (view.Z(1) - view.Z(0)), sungaiAtas = air.zr >= S.zm; // garis yang lebih tinggi diberi label di atasnya, yang lebih rendah di bawahnya
       if (!ukurTampil) teks(TF('mercu inlet +{0}', fmt(S.zm, 2)), xa + d + 20, sungaiAtas ? zp(view.Z(S.zm) + 16) : zp(view.Z(S.zm) - 5), '#6a1b9a', 'left', 11);
     garis([[xa, air.zr], [xa + d, air.zr]], '#0372c2', 2.4); if (!airTampil) teks(TF('muka sungai +{0}', fmt(air.zr, 2)), xa + d + 20, sungaiAtas ? zp(view.Z(air.zr) - 5) : zp(view.Z(air.zr) + 16), '#0b4f8a', 'left', 11); }
-    if (air.alir && air.H) { garis(air.H, '#c62828', 2, [8, 5]); const k = Math.round(air.H.length * 0.45); teks(T('garis tekanan'), air.H[k][0], air.H[k][1] + 1.2, '#c62828', 'center', 11); }
+    if (air.alir && air.H) { garis(air.H, '#c62828', 2, [8, 5]); const sah = air.H.filter((p) => p[1] > -90); if (sah.length && (sah[sah.length - 1][0] - sah[0][0]) * view.sx > 180) { const q = sah[Math.round((sah.length - 1) * 0.45)]; teks(T('garis tekanan'), q[0], Math.max(q[1] + 1.2, isFinite(st.ser.zl) ? st.ser.zl + 2.6 : -99), '#c62828', 'center', 11); } }
     if (S.prof && S.prof.some((p) => p.m === 'dorong pipa')) { // ruas pipa dorong (timbunan di atas batas galian terbuka, Excel 1G): pita coklat di atas pipa, label sekali di ruas terpanjang
       const P = S.prof, tw = isFinite(S.tw) ? S.tw : 0.23, dx = P.length > 1 ? P[1].x - P[0].x : 20; let ruas = [], a0 = -1;
       for (let i = 0; i <= P.length; i++) { const ya = i < P.length && P[i].m === 'dorong pipa'; if (ya && a0 < 0) a0 = i; if (!ya && a0 >= 0) { ruas.push([a0, i - 1]); a0 = -1; } }
@@ -1693,6 +1703,7 @@
     if (j === 'floodway') {
       // syarat Excel 09: tidak ada tekanan negatif, tinggi tekan di atas puncak pipa paling sedikit 2 m
       if (!air.alir) isi = T('Floodway belum menerima air: muka sungai masih di bawah mercu inlet, PLTMH diam.');
+      else if (st.ser.hglR && !air.penuh) { kelas = 'aman'; isi = isFinite(air.xPenuh) ? TF('Debit floodway {0} m³/s masih di bawah kapasitas pipa {1} m³/s: ruas atas pipa mengalir tidak penuh (udara masuk lewat mulut pipa, tidak ada tekanan negatif). Pipa penuh bertekanan mulai jarak {2} m, tekanan terkecil di atas puncak pipa {3} m.', fmt(air.Q, 2), fmt(st.ser.Qd, 2), fmt(air.xPenuh, 0), fmt(air.pmin, 2)) : TF('Debit floodway {0} m³/s masih di bawah kapasitas pipa {1} m³/s: pipa mengalir tidak penuh (udara masuk lewat mulut pipa, tidak ada tekanan negatif).', fmt(air.Q, 2), fmt(st.ser.Qd, 2)); }
       else if (st.ser.hglR) { kelas = air.pmin >= 0 ? 'aman' : 'bahaya'; isi = TF('Pipa penuh bertekanan. Tekanan terkecil di atas puncak pipa {0} m (Excel desain akhir lembar 01 langkah 1G: harus positif, tidak ada tekanan negatif).', fmt(air.pmin, 2)); }
       else { kelas = air.pmin >= 2 ? 'aman' : 'awas'; isi = TF('Pipa penuh bertekanan. Tekanan terkecil di atas puncak pipa {0} m (syarat paling sedikit 2 m).', fmt(air.pmin, 2)); }
       isi += '<span class="kecil">' + T('Status ini untuk saat yang sedang ditampilkan di animasi.') + ' ' + (st.main ? '' : T('Tekan Putar banjir untuk melihat seluruh kejadian.')) + '</span>';
