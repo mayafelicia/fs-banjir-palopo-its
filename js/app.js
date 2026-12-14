@@ -8,6 +8,7 @@
   const $ = (id) => document.getElementById(id);
   // baris kartu DASHBOARD dicari dari judulnya, supaya tetap benar bila Excel menambah baris
   const tipe = (b) => b.tipe || b.jenis;
+  let S25 = '25_BENDUNGAN_50M'; // lembar bendungan urugan bangunan aktif (25: P1 dan Battang, 26: Latuppa)
   // baris debit 01_DATA dicari dari kode di kolom A, dan awal hidrograf dari kepala 't (jam)', supaya tetap benar bila Excel menyisipkan bangunan (mis. Bd)
   const barisKode = (k) => { const g = window.WB['01_DATA']; for (let r = 0; r < g.length; r++) if (String(book.get('01_DATA', r, 0)).trim() === k) return r + 1; return 0; };
   for (const b of window.BANGUNAN) if (b.qKode) b.qRow = barisKode(b.qKode);
@@ -223,7 +224,7 @@
     return P.length > 1 ? P : null;
   }
   // lubang air baku (Excel desain akhir lembar 03 langkah 3B dan 3C): tinggi ambang h_n dan sisi b
-  const KOL03 = { L21: 'C', H10: 'D', P1: 'E', B021: 'F' };
+  const KOL03 = { L21: 'C', P1: 'D', B021: 'E' };
   function lubangRevisi(b) { const c = KOL03[b.seriR]; if (!c || !window.WB['03_BENDUNGAN']) return null; const cari = (re) => { const g = window.WB['03_BENDUNGAN']; const r = g.findIndex((x) => x && re.test(String(x[0] || ''))); return r >= 0 ? num(book.A('03_BENDUNGAN', c + (r + 1))) : NaN; };
     return { hn: cari(/^Tinggi ambang lubang di atas dasar/), b: cari(/^Sisi lubang persegi/) }; }
   function gantiH(x) { const b = st.b; if (!b || !b.seriR || !b.seriKol) return x; const H = r03(b, /^Tinggi bendungan \(dasar ke puncak\)/); return isFinite(H) ? String(x).replace(/\bH 50( m)?\b/g, 'H ' + fmt(H, 0) + '$1') : x; } // label lembar 14/25 yang masih menyebut H 50: tinggi mengikuti Excel desain akhir lembar 03
@@ -241,7 +242,7 @@
       }
       return;
     }
-    const S = '25_BENDUNGAN_50M'; const g = window.WB[S];
+    const S = b.lembar25 || '25_BENDUNGAN_50M'; const g = window.WB[S];
     const baris = (re) => g.findIndex((x) => x && re.test(String(x[0] || ''))) + 1;
     const hs = r03(b, /^Tinggi mercu pelimpah di atas dasar/), B = r03(b, /^Lebar pelimpah/);
     const rM = baris(/^Muka air normal MAN di atas dasar/), rL = baris(/^Sisi lubang banjir/), rB = baris(/^Lebar pelimpah ogee/);
@@ -1769,7 +1770,7 @@
     const out = []; let cur = null, iR = -1, iS = -1;
     for (let r = 0; r < g.length; r++) {
       const row = g[r] || [], a = String(row[0] == null ? '' : row[0]);
-      if (/^LANGKAH \d+[A-Z]?\b/.test(a) || (S === S25 && /^[A-L]\. \S/.test(a))) {
+      if (/^LANGKAH \d+[A-Z]?\b/.test(a) || (/^2[56]_BENDUNGAN/.test(S) && /^[A-L]\. \S/.test(a))) {
         cur = null; iR = iS = -1;
         if (/biaya|harga/i.test(a) || (re && !re.test(a)) || (tolak && tolak.test(a))) continue;
         cur = { a, ru: [], su: [] }; out.push(cur); continue;
@@ -1804,6 +1805,7 @@
     return h;
   }
   function pasangCara(wadahId, o, setelah) {
+    if (o && o.lembar) o = Object.assign({}, o, { lembar: o.lembar.map((x) => (x[0] === '25_BENDUNGAN_50M' ? [S25].concat(x.slice(1)) : x)) });
     const box = $(wadahId); if (!box) return;
     let d = box.querySelector(':scope > details.cara'); const isi = o && !box.hidden ? caraHtml(o) : '';
     if (!isi) { if (d) d.hidden = true; return; }
@@ -1867,7 +1869,7 @@
   }
   function bukaBangunan(b) {
     if (b.jenis === 'mangrove') return bukaMangrove(b);
-    $('panel').classList.remove('mode-mg'); st.b = b; idAktif = b.id; siapkan(b);
+    $('panel').classList.remove('mode-mg'); st.b = b; idAktif = b.id; S25 = b.lembar25 || '25_BENDUNGAN_50M'; siapkan(b);
     $('pJenis').textContent = T(b.judul || JENIS[tipe(b)].judul) + ' · ' + T('DAS') + ' ' + b.das;
     $('pNama').textContent = T(b.nama);
     $('pApa').textContent = T(b.apa || JENIS[tipe(b)].apa);
@@ -1917,7 +1919,7 @@
   function statusMangrove(b) { const D = mgData(b); if (!D) return 'SEMUA 0 CEK AMAN'; const n = D.cek.length, m = D.cek.filter((x) => !x.ok).length; return m ? m + ' DARI ' + n + ' CEK PERLU TINDAKAN' : 'SEMUA ' + n + ' CEK AMAN'; }
   function kegunaan10C(kode) { const g = window.WB['10_KALKULATOR'] || []; const iH = g.findIndex((r) => r && r[0] === 'DAS' && r[1] === 'Kode'); if (iH < 0) return ''; const cK = g[iH].indexOf('Kegunaan'); for (let r = iH + 1; r < g.length && g[r] && g[r][0]; r++) if (g[r][1] === kode) return String(g[r][cK] || ''); return ''; }
   function bukaMangrove(b) {
-    berhenti(); book.reset(); st.b = b; idAktif = b.id; st.mgPart = []; st.mgT = undefined; st.bagMg = st.bagMg || 'ta';
+    berhenti(); book.reset(); st.b = b; idAktif = b.id; S25 = b.lembar25 || '25_BENDUNGAN_50M'; st.mgPart = []; st.mgT = undefined; st.bagMg = st.bagMg || 'ta';
     $('panel').classList.add('mode-mg');
     $('pJenis').textContent = T(JENIS.mangrove.judul) + ' · ' + T('DAS') + ' ' + b.das;
     $('pNama').textContent = T(b.nama); $('pApa').textContent = T(JENIS.mangrove.apa);
@@ -2225,7 +2227,7 @@
   // ---------- jaring alir (15_JARING_ALIR) ----------
   const JA = '15_JARING_ALIR';
   // lembar jaring alir dihapus dari Excel: kotak hanya tampil bila lembarnya ada
-  const JARING_NO = window.WB[JA] ? { La: 1, Lb: 2, Ba: 3, Bb: 4, Bc: 5, BGU: 6, BGD: 7, BDL10: 8, BDL21: 9 } : {};
+  const JARING_NO = window.WB[JA] ? { La: 1, Lb: 2, Ba: 3, Bb: 4, Bc: 5, BGU: 6, BGD: 7, } : {};
   function pasangJaring(b) {
     const no = JARING_NO[b.id]; if (!no) return; book.setA(JA, 'C7', no);
     const u = (st.jar || {})[b.id] || {}; for (const a in u) book.setA(JA, a, u[a]);
@@ -2501,8 +2503,9 @@
     if (fw) { kotak.hidden = !isiStabFw(); return; }
     if (b.seriKol) { const J = b.seriR ? sfMercu3J(b) : null, M = J ? J.baris : sfMercu25(b); kotak.hidden = !M; if (!M) return; for (const id of ['kasusStab', 'kanvasStab', 'cekStab']) $(id).style.display = 'none'; document.querySelector('#kotakStab .isiStab').style.display = 'none';
       nS.nodeValue = T('Stabilitas mercu pelimpah beton (lembar 25 blok K)') + ' '; nK.nodeValue = T('Mercu ogee beton per meter lebar (blok mercu 8 m, tumit hulu 3 m, koperan 2 m) dicek pada kondisi kering, muka air normal, banjir Q1000, PMF dan gempa OBE. Lereng timbunan dicek dengan Bishop di bawah.');
+      if (!J && S25 !== '25_BENDUNGAN_50M') { const g = window.WB[S25] || [], r = (lab) => g.findIndex((x) => x && typeof x[0] === 'string' && x[0].startsWith(lab)) + 1, kk = hurufKol(((g[r('Uraian') - 1] || []).findIndex((v) => typeof v === 'string' && v.startsWith(b.kode25 + ' ')))); nS.nodeValue = T('Stabilitas mercu pelimpah beton (lembar 26 blok K)') + ' '; nK.nodeValue = TF('Mercu ogee beton per meter lebar (tinggi blok {0} m, lebar dasar blok {1} m, tumit hulu {2} m, koperan {3} m) dicek pada kondisi kering, muka air normal, banjir Q1000, PMF dan gempa OBE. Lereng timbunan dicek dengan Bishop di bawah.', fmt(num(book.A(S25, kk + r('Tinggi mercu dari dasar fondasi'))), 0), fmt(num(book.A(S25, kk + r('Lebar dasar blok mercu'))), 0), fmt(num(book.A(S25, kk + r('Panjang tumit hulu'))), 0), fmt(num(book.A(S25, kk + r('Kedalaman koperan'))), 0)); }
       if (J) { nS.nodeValue = T('Stabilitas blok mercu pelimpah bercelah (Excel desain akhir lembar 03 langkah 3J)') + ' '; nK.nodeValue = TF('Blok mercu utama dan blok mercu di celah per meter lebar (lebar dasar blok {0} m, tumit hulu 3 m, koperan {1} m) dicek pada kondisi kering, muka air normal, banjir Q1000, PMF dan gempa OBE. Lereng timbunan dicek dengan Bishop di bawah.', fmt(J.info ? J.info.bw : NaN, 0), fmt(J.info ? J.info.dk : NaN, 0)); }
-      const t = tabelSFExcel(M, J ? 'Angka dari Excel desain akhir lembar 03 langkah 3J. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.' : 'Angka dari lembar 25 blok K. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.'); $('ringkasSF').innerHTML = t.h.replace(/<td class="ok"( title="[^"]*")><b>&gt; 99<\/b><span>[^<]*<\/span>/g, '<td class="kosong"$1><b>–</b><span>' + T('tidak ada gaya dorong') + '</span>');
+      const t = tabelSFExcel(M, J ? 'Angka dari Excel desain akhir lembar 03 langkah 3J. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.' : S25 !== '25_BENDUNGAN_50M' ? 'Angka dari lembar 26 blok K. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.' : 'Angka dari lembar 25 blok K. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.'); $('ringkasSF').innerHTML = t.h.replace(/<td class="ok"( title="[^"]*")><b>&gt; 99<\/b><span>[^<]*<\/span>/g, '<td class="kosong"$1><b>–</b><span>' + T('tidak ada gaya dorong') + '</span>');
       $('stabRingkas').textContent = t.nTidak ? TF('{0} dari {1} kondisi perlu tindakan', t.nTidak, t.n) : TF('semua {0} kondisi aman', t.n); return; }
     if (saja) { const t = tabelSFExcel(SFX); $('ringkasSF').innerHTML = t.h; $('stabRingkas').textContent = t.nTidak ? TF('{0} dari {1} kondisi perlu tindakan', t.nTidak, t.n) : TF('semua {0} kondisi aman', t.n); kotak.hidden = false; return; }
     kotak.hidden = !S; if (!S) return;
@@ -2619,7 +2622,7 @@
       const kep = g[i0 + 1] || []; const kols = []; kep.forEach((v, c) => { if (typeof v === 'string' && v.startsWith(b.kode25 + ':')) kols.push(hurufKol(c)); });
       const cari = (lab) => { for (let i = i0 + 2; i < i0 + 50 && i < g.length; i++) { const a = g[i] && g[i][0]; if (typeof a === 'string' && a.startsWith(lab)) return i + 1; } return 0; };
       const r = { nama: i0 + 2, H: cari('Tinggi lereng'), m: cari('Kemiringan lereng ditinjau'), w: cari('Lebar puncak'), m2: cari('Kemiringan lereng sisi lain'), yex: cari('Muka air luar'), xc: cari('Pusat lingkaran x'), yc: cari('Pusat lingkaran y'), R: cari('Jari jari'), b: cari('Lebar irisan'), FK: cari('Faktor keamanan'), FKm: cari('FK minimum') };
-      return { S: S25, kols, r, tabel: [r.H, cari('m_α terkecil') || r.FKm + 2], kep: i0 + 1, reIr: /^I\d+\. Irisan/, ir: { x: 'B', ya: 'C', yd: 'D', yp: 'J', W: 'O', a: 'Q' }, catatan: i0 + 3, judul: 'Stabilitas lereng metode Bishop, urugan zonal (lembar 25 blok I)' };
+      return { S: S25, kols, r, tabel: [r.H, cari('m_α terkecil') || r.FKm + 2], kep: i0 + 1, reIr: /^I\d+\. Irisan/, ir: { x: 'B', ya: 'C', yd: 'D', yp: 'J', W: 'O', a: 'Q' }, catatan: i0 + 3, judul: S25 === '25_BENDUNGAN_50M' ? 'Stabilitas lereng metode Bishop, urugan zonal (lembar 25 blok I)' : 'Stabilitas lereng metode Bishop, urugan zonal (lembar 26 blok I)' };
     }
     const kols = [].concat(BISHOP_KOL[b.id] || []); if (!kols.length) return null;
     return { S: BI, kols, r: { nama: 6, H: 7, m: 8, w: 9, m2: 10, yex: 23, xc: 25, yc: 26, R: 27, b: 28, FK: 30, FKm: 31 }, tabel: [7, 33], kep: 5, reIr: /^B\d+\. Irisan/, ir: { x: 'B', ya: 'C', yd: 'D', yp: 'E', W: 'K', a: 'L' }, catatan: 2, judul: 'Stabilitas lereng metode Bishop (lembar 13)' };
@@ -2658,6 +2661,7 @@
     ya -= 0.04 * (yb - ya) + 1;
     const pl = 16, prr = 16, pt = 70, pb = 22; // ruang atas untuk keterangan
     const sc = Math.min((W - pl - prr) / (xb - xa), (H - pt - pb) / (yb - ya)); const ox = pl - xa * sc + ((W - pl - prr) - (xb - xa) * sc) / 2, oy = H - pb + ya * sc;
+    if (!(sc > 0) || !isFinite(sc)) return; // kanvas belum tampil (lebar 0): digambar ulang saat dibuka
     const X = (v) => ox + v * sc, Y = (v) => oy - v * sc, xL = (px) => (px - ox) / sc;
     const x0 = xL(0) - 5, x1 = xL(W) + 5, y0 = (oy - H) / sc - 5;
     // tanah: profil muka dari irisan, diperpanjang
@@ -2706,14 +2710,13 @@
   function selL(S, r, c) { const v = book.get(S, r - 1, c - 1); return XL.isErr(v) ? '' : v; }
   function teksL(S, r, c) { const g = window.WB[S] && window.WB[S][r - 1]; const v = g ? g[c - 1] : null; const t = v == null ? '' : (typeof v === 'string' && v[0] === '=' ? selL(S, r, c) : v); return typeof t === 'string' ? T(t) : t; }
   // tabel langkah dari lembar Excel: pilih(nomorLangkah, kepala) memberi nomor kolom nilai atau 0 (blok dilewati)
-  const S25 = '25_BENDUNGAN_50M';
   const baris25 = {}; // nomor baris lembar 25 menurut awal label kolom A (blok A sampai H)
-  function n25(b, lab) { if (!(lab in baris25)) { const g = window.WB[S25] || []; baris25[lab] = g.findIndex((r) => r && typeof r[0] === 'string' && r[0].startsWith(lab)) + 1; } const r = baris25[lab]; return r > 0 ? num(book.A(S25, b.kol + r)) : NaN; }
+  function n25(b, lab) { const kc = S25 + '|' + lab; if (!(kc in baris25)) { const g = window.WB[S25] || []; baris25[kc] = g.findIndex((r) => r && typeof r[0] === 'string' && r[0].startsWith(lab)) + 1; } const r = baris25[kc]; return r > 0 ? num(book.A(S25, b.kol + r)) : NaN; }
   function tabelLangkah(S, pilih) {
     const n = window.WB[S].length; let h = '', buka = false, aman = 0, total = 0, col = 0, kep = {}, pertama = true, nL = 0;
     const tutup = () => { if (buka) h += '</table></details>'; buka = false; };
     for (let r = 1; r <= n; r++) {
-      const A = String(teksL(S, r, 1)); const mB = S === S25 ? /^([A-L])\. \S/.exec(A) : null;
+      const A = String(teksL(S, r, 1)); const mB = /^2[56]_BENDUNGAN/.test(S) ? /^([A-L])\. \S/.exec(A) : null;
       if (/^LANGKAH \d+/.test(A) || mB) {
         tutup(); nL = mB ? mB[1] : +/^LANGKAH (\d+)/.exec(A)[1]; const hk = []; for (let c = 1; c <= 40; c++) hk.push(String(window.WB[S][r] && window.WB[S][r][c - 1] != null ? window.WB[S][r][c - 1] : ''));
         kep = {}; hk.forEach((t, i) => { if (t && !kep[t]) kep[t] = i + 1; }); col = /\)\. *(Volume dan biaya|Biaya)/i.test(A) ? 0 : pilih(nL, kep); // langkah biaya tidak ditampilkan
@@ -2924,7 +2927,7 @@
   // ---------- Drainase, tirai injeksi, parit halang, koperan (lembar 19) ----------
   const S19 = '19_DRAINASE_TIRAI';
   const PILIH19 = { La: [1, 'La'], Lb: [1, 'Lb'], Ba: [1, 'Ba'], Bb: [1, 'Bb'], Bc: [1, 'Bc'], L2: [2, 'L2'], L3: [2, 'L3'], B1: [2, 'B1'], B2: [2, 'B2'], B3: [2, 'B3'], B4: [2, 'B4'], B5: [2, 'B5'],
-    CD: [3, 'Tipe standar'], CDB: [3, 'Tipe standar'], CDT: [3, 'Tipe standar'], BDL10: [4, 'H 10 m'], BDL21: [4, 'H 21 m'], BK10: [5, 'H 10 m'], BK11: [5, 'H 11 m'],
+    CD: [3, 'Tipe standar'], CDB: [3, 'Tipe standar'], CDT: [3, 'Tipe standar'], BK10: [5, 'H 10 m'], BK11: [5, 'H 11 m'],
     BGU: [6, 'BG hulu'], BGD: [6, 'BG hilir'], K1: [7, 'Kolam 1 Latuppa'], K2: [7, 'Kolam 2 Latoppo'], KB: [7, 'Kolam Battang'], FW: [8, 'RCP D 2,5 m'] };
   // ---------- Analisis lain dari Excel: kolam retensi Bd (02 langkah 13), SF kering (15), FEM air + batu (23), mangrove (24) ----------
   // kolom bangunan dicari dari teks kepala tabel tiap langkah; satu bangunan boleh punya beberapa kolom (mis. BK11 lereng hulu dan hilir)
@@ -2932,7 +2935,7 @@
     { id: 'kotakBdKolam', S: '02_BENDUNG', langkah: [13], judul: 'Kolam retensi Bd di hulu bendung (lembar 02 langkah 13)', lompat: 'Kolam retensi Bd', nama: { Bd: ['Bd'], KBd: ['Bd'] } },
     { id: 'kotakSF', S: '15_SF_KERING', judul: 'Faktor keamanan kondisi kering (lembar 15)', lompat: 'SF kondisi kering', apa: 2,
       nama: { La: ['Bendung La'], Lb: ['Bendung Lb'], Ba: ['Bendung Ba'], Bb: ['Bendung Bb'], Bc: ['Bendung Bc'], Bd: ['Bendung Bd'], L2: ['Sabo L2'], L3: ['Sabo L3'], B1: ['Sabo B1'], B2: ['Sabo B2'], B3: ['Sabo B3'], B4: ['Sabo B4'], B5: ['Sabo B5'],
-        CD: ['Checkdam tipe'], CDB: ['Checkdam tipe'], CDT: ['Checkdam tipe'], BDL10: ['Latuppa H 10 m'], BDL21: ['Latuppa H 21 m'], K1: ['Kolam 1 bendung keluar', 'Lereng Kolam 1'], K2: ['Kolam 2 Latoppo pelimpah'], KB: ['Kolam Battang bendung'],
+        CD: ['Checkdam tipe'], CDB: ['Checkdam tipe'], CDT: ['Checkdam tipe'], K1: ['Kolam 1 bendung keluar', 'Lereng Kolam 1'], K2: ['Kolam 2 Latoppo pelimpah'], KB: ['Kolam Battang bendung'],
         BGU: ['BG hulu'], BGD: ['BG hilir'], BK11: ['BK11 lereng hulu', 'BK11 lereng hilir'], TL: ['Tebing Latuppa N+T'], FW: ['RCP D 2,5 m'] } },
     // lapis beton K-300 muka hulu dan puncak (tebal dari FEM 23), langkah dicari dari judulnya agar tidak bergantung nomor langkah
     { id: 'kotakTebing02', S: '02_BENDUNG', cari: /Tinggi tebing saluran eksisting dan ruas tanggul/, judul: 'Tinggi tebing saluran eksisting dan ruas tanggul (lembar 02)', lompat: 'Tebing dan tanggul', nama: { La: ['La'], Lb: ['Lb'], Ba: ['Ba'], Bb: ['Bb'], Bc: ['Bc'], Bd: ['Bd'] } },
@@ -2941,7 +2944,7 @@
     { id: 'kotakLapis02', S: '02_BENDUNG', cari: /Lapis beton pelindung K-300/, judul: 'Lapis beton pelindung K-300 muka hulu dan puncak (lembar 02, tebal dari FEM 23)', lompat: 'Lapis beton K-300', nama: { La: ['La'], Lb: ['Lb'], Ba: ['Ba'], Bb: ['Bb'], Bc: ['Bc'], Bd: ['Bd'] } },
     { id: 'kotakLapis03', S: '03_SABO', cari: /Lapis beton pelindung K-300/, judul: 'Lapis beton pelindung K-300 muka hulu dan puncak (lembar 03, tebal dari FEM 23)', lompat: 'Lapis beton K-300', nama: { L2: ['L2'], L3: ['L3'], B1: ['B1'], B2: ['B2'], B3: ['B3'], B4: ['B4'], B5: ['B5'] } },
     { id: 'kotakLapis04', S: '04_CHECKDAM', cari: /Lapis beton pelindung K-300/, judul: 'Lapis beton pelindung K-300 muka hulu dan puncak (lembar 04, tebal dari FEM 23)', lompat: 'Lapis beton K-300', nama: { CD: ['Tipe standar'], CDB: ['Tipe standar'], CDT: ['Tipe standar'] } },
-    { id: 'kotak25', S: '25_BENDUNGAN_50M', judul: 'Perhitungan bendungan urugan (lembar 25)', lompat: 'Perhitungan bendungan urugan', apa: 2, nama: { P1: ['Bendungan P1 cabang barat'], BA50: ['Bendungan Battang 182.021'] } },
+    { id: 'kotak25', get S() { return S25; }, get judul() { return S25 === '25_BENDUNGAN_50M' ? 'Perhitungan bendungan urugan (lembar 25)' : 'Perhitungan bendungan urugan (lembar 26)'; }, lompat: 'Perhitungan bendungan urugan', apa: 2, nama: { P1: ['Bendungan P1 cabang barat'], BA50: ['Bendungan Battang 182.021'], BDL21: ['Bendungan Latuppa'] } },
     { id: 'kotakMangrove', S: '24_MANGROVE', judul: 'Sabuk mangrove pantai Battang sampai Latuppa (lembar 24)', lompat: 'Sabuk mangrove', apa: 2, nama: { MG: ['Battang sampai Latuppa|Latuppa'], MGB: ['Battang sampai Latuppa|Battang'], MGT: ['Battang sampai Latuppa|Boting'] } }
   ];
   function isiLain() {
@@ -2962,7 +2965,7 @@
   // ---------- Excel revisi: reduksi debit per bangunan (06 langkah 6D) dan tabel desain revisi per bangunan ----------
   const S06 = '06_REDUKSI_BANGUNAN';
   const REVISI = {
-    BDL21: { red: 'Latuppa: Bendungan L21', lembar: [['03_BENDUNGAN', 'L21'], ['03B_NERACA_AIR_WADUK', 'L21']] }, BDL10: { bertahap: 'L2b ', lembar: [['03_BENDUNGAN', 'H10'], ['03B_NERACA_AIR_WADUK', 'H10']] },
+    BDL21: { red: 'Latuppa: Bendungan L21', lembar: [['03_BENDUNGAN', 'L21'], ['03B_NERACA_AIR_WADUK', 'L21']] },
     P1: { red: 'Battang: Bendungan P1', lembar: [['03_BENDUNGAN', 'P1'], ['03B_NERACA_AIR_WADUK', 'P1']] }, BA50: { red: 'Battang: Bendungan Battang', lembar: [['03_BENDUNGAN', 'B021'], ['03B_NERACA_AIR_WADUK', 'B021']] },
     K1: { red: 'Latuppa: Kolam 1' }, K2: { red: 'Latuppa: Kolam 2' }, CD: { red: 'Latuppa: Checkdam' }, FW: { red: 'Latuppa: Floodway', lembar: [['01_FLOODWAY_BARU', 'Nilai'], ['02_KOLAM_INLET', 'Nilai']] },
     Bd: { red: ['Battang: Bendung dan kolam retensi Bd', 'Battang: Bendung Bd'] }, CDB: { red: 'Battang: Checkdam' }, BGD: { red: 'Battang: Bendung gerak hilir' }, KB: { bertahap: 'B7 ' },
@@ -3029,7 +3032,7 @@
   const TAHAP_H = { K1: ['Latuppa L0 eksisting', 'L1 Kolam 1'], BDL21: ['L1 Kolam 1', 'L2 + L21'], FW: ['L2 + L21', 'L3 + floodway'], K2: ['L3 + floodway', 'L4 + Kolam 2 + checkdam', 'Kolam 2 dan checkdam'], CD: ['L3 + floodway', 'L4 + Kolam 2 + checkdam', 'Kolam 2 dan checkdam'],
     BA50: ['Battang B0 eksisting', 'B2 Bendungan Battang H 50'], P1: ['B2 Bendungan Battang H 50', 'B3 + P1'], Bd: ['B3 + P1', 'B6 + Bd + checkdam + BG hilir', 'Bd, checkdam dan bendung gerak hilir'], CDB: ['B3 + P1', 'B6 + Bd + checkdam + BG hilir', 'Bd, checkdam dan bendung gerak hilir'], BGD: ['B3 + P1', 'B6 + Bd + checkdam + BG hilir', 'Bd, checkdam dan bendung gerak hilir'],
     TL: ['Latuppa L0 eksisting', 'L4 + Kolam 2 + checkdam'], TB: ['Battang B0 eksisting', 'B6 + Bd + checkdam + BG hilir'],
-    BDL10: ['L1 Kolam 1', 'L2b Kolam 1 + H10'], KB: ['B6 + Bd + checkdam + BG hilir', 'B7 + Kolam Battang'],
+    KB: ['B6 + Bd + checkdam + BG hilir', 'B7 + Kolam Battang'],
     CDT: ['Boting muara tanpa checkdam (HEC-HMS 4.14)', 'Boting muara dengan checkdam (HEC-HMS 4.14)'], TT: ['Boting muara tanpa checkdam (HEC-HMS 4.14)', 'Boting muara dengan checkdam (HEC-HMS 4.14)'] };
   const EKS_H = { Latuppa: 'Latuppa L0 eksisting', Battang: 'Battang B0 eksisting' }, KAP_KOL = { Latuppa: 3, Battang: 4, Boting: 5 }, TITIK = { Latuppa: 'hilir Kolam 1', Battang: 'outlet Kolam Battang', Boting: 'muara Boting' };
   const W_SEBELUM = '#257de0', W_SESUDAH = '#f47230', W_EKS = '#8a949e'; // lolos validator palet (CVD), sama dengan warna grafik sensitivitas
@@ -3057,8 +3060,7 @@
   const RUNTUH = {
     P1: { kol: 'CD', baris: [8, 9, 10, 11, 12, 13, 14, 15, 16, 36, 37, 38, 39, 40, 45, 46], kepala: 7, sat: 'G', hb: 10, prop: { kepala: 19, r0: 20, r1: 32, kol: 'ABCDH' }, gambar: 'runtuh_P15.jpg', judulGambar: 'P15' },
     BA50: { kol: 'EF', baris: [8, 9, 10, 11, 12, 13, 14, 15, 16, 36, 37, 38, 39, 40, 45, 46], kepala: 7, sat: 'G', hb: 10, prop: { kepala: 19, r0: 20, r1: 32, kol: 'AEFGI' }, gambar: 'runtuh_P15.jpg', judulGambar: 'P15' },
-    BDL21: { kol: 'CDE', baris: [51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 76, 77, 78, 79, 80, 81, 86, 87], kepala: 50, sat: 'H', hb: 53, prop: { kepala: 63, r0: 64, r1: 74, kol: 'ABCDEFG' }, gambar: 'runtuh_P16.jpg', judulGambar: 'P16' },
-    BDL10: { kol: 'FG', baris: [51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 76, 77, 78, 79, 80, 81, 86, 87], kepala: 50, sat: 'H', hb: 53, prop: { kepala: 63, r0: 64, r1: 74, kol: 'AHI' }, gambar: 'runtuh_P17.jpg', judulGambar: 'P17' } };
+    BDL21: { kol: 'CDE', baris: [51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 76, 77, 78, 79, 80, 81, 86, 87], kepala: 50, sat: 'H', hb: 53, prop: { kepala: 63, r0: 64, r1: 74, kol: 'ABCDEFGH' }, gambar: 'runtuh_P16.jpg', judulGambar: 'P16' } };
   function isiRuntuh() {
     const box = $('kotakRuntuh'); if (!box) return; const b = st.b, R = b && RUNTUH[b.id], g = window.WB[SP6], g0 = window.WB[SP0]; if (!R || !g) { box.hidden = true; return; }
     const ci = (L) => L.charCodeAt(0) - 65, v = (r, L) => { const x = book.get(SP6, r - 1, ci(L)); return XL.isErr(x) ? null : x; }, tk = (r, c) => { const x = (g[r - 1] || [])[c]; return x == null ? '' : String(x); };
@@ -3535,7 +3537,7 @@
   // ---------- FEM/FEA tumbukan batu (Excel 23_FEM_AIR_BATU) ----------
   // Excel memodelkan 5 bangunan wakil (tabel elemen 24 × 12 di kolom AD ke kanan). Bangunan lain yang sejenis memakai model wakilnya, dengan catatan.
   const S23 = '23_FEM_AIR_BATU';
-  const FEM_TEPAT = { Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', BDL21: 'Latuppa H 21 m', K1: 'Kolam 1 bendung keluar' };
+  const FEM_TEPAT = { Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', K1: 'Kolam 1 bendung keluar' };
   const FEM_WAKIL = { bendung: 'Bendung Bb', sabo: 'Sabo L2', checkdam: 'Checkdam tipe', bendungan: 'Latuppa H 21 m', kolam: 'Kolam 1 bendung keluar' };
   function femNama(b) { if (!window.WB[S23] || b.kolamBd) return null; if (FEM_TEPAT[b.id]) return FEM_TEPAT[b.id]; if (b.tipe === 'bendungGerak' || b.tipe === 'bendunganUrugan') return null; return FEM_WAKIL[b.jenis] || null; }
   function femBaris(lab, dari) { // nomor baris Excel: label kolom A yang sama persis, kalau tidak ada yang diawali teks itu

@@ -136,12 +136,10 @@ window.BANGUNAN = [
     tepiZ: (b) => b.A('03_SABO', 'D44') + b.A('03_SABO', 'D39') },
   { id: 'CD', cfd: 12, das: 'Latuppa', jenis: 'checkdam', nama: 'Checkdam dan sumur resapan (15 titik di Latuppa)', pilih: null, kol: 'C', qKode: 'CD', qDesain: 'Q100', peta: /^CD-L\d+/, hid: 1,
     cek: ['04_CHECKDAM', ''], tepiZ: (b) => b.A('04_CHECKDAM', 'C20') + b.A('04_CHECKDAM', 'C19') },
-  { id: 'BDL10', seriR: 'H10', cfd: 13, das: 'Latuppa', jenis: 'bendungan', nama: 'Bendung pengendali banjir Latuppa H 10 m', judul: 'Bendung pengendali banjir beton', apa: 'Bendung pengendali banjir beton setinggi 10 m di alur utama Latuppa. Saat banjir, air tertahan sebentar di belakang bendung lalu keluar lewat pelimpah, dan lubang tanpa pintu mengalirkan air baku. Tampungannya kecil sehingga penurunan banjir di kota juga kecil.', pilih: 'H 10 m', kol: 'C', peta: /^(Bendungan|Bendung pengendali banjir) Latuppa H10/, genangan: 'Bendung pengendali banjir Latuppa H10: genangan Q25',
-    cek: ['05_BENDUNGAN_LATUPPA', ['Bendungan Latuppa H 10 m:', 'Bendung pengendali banjir Latuppa H 10 m:']], seri: { Q25: [16, 17, 19], Q1000: [26, 27, 29] },
-    tepiZ: (b) => b.A('05_BENDUNGAN_LATUPPA', 'C8') },
-  { id: 'BDL21', seriR: 'L21', cfd: 14, das: 'Latuppa', jenis: 'bendungan', nama: 'Bendungan Latuppa H 21 m', pilih: 'H 21 m', kol: 'D', peta: 'Bendungan Latuppa L21', genangan: 'Bendungan Latuppa L21: genangan Q25',
-    cek: ['05_BENDUNGAN_LATUPPA', 'Bendungan Latuppa H 21 m:'], seri: { Q25: [36, 37, 39], Q1000: [46, 47, 49] },
-    tepiZ: (b) => b.A('05_BENDUNGAN_LATUPPA', 'D8') },
+  // bendungan urugan zonal Latuppa H 50 m di as 181.232 (Excel desain lembar 26, kolom C; tata letak sama dengan lembar 25)
+  { id: 'BDL21', seriR: 'L21', das: 'Latuppa', jenis: 'bendungan', tipe: 'bendunganUrugan', nama: 'Bendungan Latuppa H 50 m', pilih: 'Latuppa', kol: 'C', lembar25: '26_BENDUNGAN_LATUPPA_50M', kepala25: 'Bendungan Latuppa', kode25: 'Latuppa',
+    peta: /^Bendungan Latuppa( H 50|: )/, cek: ['26_BENDUNGAN_LATUPPA_50M', ['Bendungan Latuppa H 50:', 'Mercu pelimpah Latuppa ', 'Bishop Latuppa:']], seriKol: { Q25: ['AM', 'AN', 'AP'], Q100: ['AW', 'AX', 'AZ'], Q1000: ['BG', 'BH', 'BJ'], PMF: ['BQ', 'BR', 'BT'] },
+    tepiZ: (b) => b.A('26_BENDUNGAN_LATUPPA_50M', 'C11') },
   { id: 'K1', das: 'Latuppa', jenis: 'kolam', nama: 'Kolam retensi 1 Latuppa (dalam sungai)', pilih: 'Kolam 1', kol: 'C', peta: 'Kolam 1 Latuppa', cek: ['08_KOLAM', 'Kolam 1:'],
     // deret waktu Excel 08 Tabel K1 (Q2, Q25, Q50, Q100, Q1000; merujuk hitungan tiap 1 menit)
     seriRK: 'K1', // Excel revisi DATA_PENELUSURAN (outlet mercu tetap, 6G); bila tidak ada, deret Excel 08
@@ -229,7 +227,6 @@ window.LANGKAH17 = {
 window.TAMBAHAN = {
   La: [[5, 'C']], Lb: [[5, 'D']], L2: [[5, 'H']], L3: [[5, 'I']],
   CD: [[7, 'C']],
-  BDL10: [[1, 'C'], [2, 'C']], BDL21: [[1, 'D'], [2, 'D'], [6, 'C']],
   K1: [[3, null], [4, 'C']], K2: [[4, 'C']],
   // lembar 17 langkah 8 masih menulis pintu klep dan pompa floodway lama: tidak ditampilkan sampai Excel diperbarui
   FW: [[8, /floodway/i]],
@@ -249,8 +246,6 @@ window.TAMBAHAN = {
     Bc: [sf('Bendung Bc'), ['12_NERACA_AIR', 'Keandalan neraca air Bendung Bc:']], Bd: [sf('Bendung Bd')],
     L2: [sf('Sabo L2'), fem('Sabo L2')], L3: [sf('Sabo L3')], B1: [sf('Sabo B1')], B2: [sf('Sabo B2')], B3: [sf('Sabo B3')], B4: [sf('Sabo B4')], B5: [sf('Sabo B5')],
     CD: [sf('Checkdam tipe'), fem('Checkdam tipe')], CDB: [sf('Checkdam tipe'), fem('Checkdam tipe')], CDT: [sf('Checkdam tipe'), fem('Checkdam tipe')],
-    BDL10: [sf('Latuppa H 10 m'), ['19_DRAINASE_TIRAI', ['Bendungan Latuppa H 10 m:', 'Bendung pengendali banjir Latuppa H 10 m:']]],
-    BDL21: [sf('Latuppa H 21 m'), fem('Latuppa H 21 m'), ['19_DRAINASE_TIRAI', 'Bendungan Latuppa H 21 m:'], ['12_NERACA_AIR', 'Keandalan neraca air Bendungan L21:']],
     BK10: [['19_DRAINASE_TIRAI', 'Bendungan kering Battang H 10 m:']],
     BK11: [['19_DRAINASE_TIRAI', 'Bendungan kering Battang H 11 m:'], sf('BK11 lereng hulu'), sf('BK11 lereng hilir'), ['13_BISHOP', ['Bishop BK11 hilir tunak:', 'Bishop BK11 hilir gempa OBE:', 'Bishop BK11 hulu surut cepat:']]],
     BGU: [sf('Bendung gerak BG hulu'), ['12_NERACA_AIR', 'Keandalan neraca air BG hulu:']], BGD: [sf('Bendung gerak BG hilir')],
