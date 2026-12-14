@@ -1,4 +1,8 @@
 window.KAMUS_EN = {
+  "Pelimpah Latuppa H 50 m": "Latuppa H 50 m spillway",
+  "Pelimpah Latuppa H 50 m: FEM kasus K1": "Latuppa H 50 m spillway: FEM case K1",
+  "Pelimpah Latuppa H 50 m: FEM kasus K2": "Latuppa H 50 m spillway: FEM case K2",
+  "Pelimpah Latuppa H 50 m: FEM kasus K3": "Latuppa H 50 m spillway: FEM case K3",
   "Stabilitas mercu pelimpah beton (lembar 26 blok K)": "Stability of the concrete spillway crest (sheet 26 block K)",
   "Mercu ogee beton per meter lebar (tinggi blok {0} m, lebar dasar blok {1} m, tumit hulu {2} m, koperan {3} m) dicek pada kondisi kering, muka air normal, banjir Q1000, PMF dan gempa OBE. Lereng timbunan dicek dengan Bishop di bawah.": "Concrete ogee crest per metre width (block height {0} m, block base width {1} m, upstream heel {2} m, cutoff {3} m) checked for dry, normal water level, Q1000 flood, PMF and OBE earthquake conditions. The embankment slopes are checked with Bishop below.",
   "Angka dari lembar 26 blok K. Arahkan tetikus ke angka untuk melihat selnya. Tanda – berarti tidak ada gaya dorong pada kondisi itu (waduk kosong), jadi geser dan guling tidak menentukan.": "Values from sheet 26 block K. Hover over a value to see its cell. A dash means there is no driving force in that condition (empty reservoir), so sliding and overturning do not govern.",

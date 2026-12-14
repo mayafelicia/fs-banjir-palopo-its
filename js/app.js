@@ -44,7 +44,7 @@
   function kataBendung(t) { // di halaman H 10 m: tubuh/puncak/keruntuhan bendungan -> bendung
     return t.replace(/Bendungan dan pelimpah/g, 'Bendung dan pelimpah').replace(/\bbendungan 10 m\b/g, 'bendung 10 m').replace(/\b(tubuh|puncak|[Tt]inggi|[Kk]eruntuhan|kaki|as|hilir|hulu|fondasi) bendungan\b(?!\s+(?:L21|P1|urugan|Battang|Latuppa))/g, '$1 bendung')
       .replace(/\b([Dd])am (body|crest|height|break|toe|axis|foundation|and spillway)\b/g, (m, d, w) => (d === 'D' ? 'Weir ' : 'weir ') + w).replace(/\bthe dam\b(?!\s+(?:L21|P1))/g, 'the weir'); }
-  function T(s) { let r = T0(s); if (typeof r !== 'string') return r; if (r.indexOf('182.021') >= 0) r = tanpaKode(r); r = namaH10(r); return idAktif === 'BDL10' ? kataBendung(r) : r; }
+  function T(s) { let r = T0(s); if (typeof r !== 'string') return r; if (r.indexOf('182.021') >= 0) r = tanpaKode(r); r = namaH10(r); try { if (S25 !== '25_BENDUNGAN_50M') r = r.replace(/\b(lembar|sheet) 25\b/g, '$1 26'); } catch (e) {} return idAktif === 'BDL10' ? kataBendung(r) : r; }
   function T0(s) { if (LANG !== 'en' || s == null) return s; const k = KAMUS(); const t = String(s).trim(); if (k[t] !== undefined) return k[t]; for (const [re, r] of (window.POLA_EN || [])) if (re.test(t)) return t.replace(re, r); return s; }
   const TF = (k, ...a) => String(T(k)).replace(/\{(\d)\}/g, (_, i) => a[+i]);
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -224,6 +224,7 @@
     return P.length > 1 ? P : null;
   }
   // lubang air baku (Excel desain akhir lembar 03 langkah 3B dan 3C): tinggi ambang h_n dan sisi b
+  const ALIAS25 = { 'Mercu pelimpah ogee di atas dasar': 'Mercu pelimpah utama di atas dasar', 'Lebar pelimpah ogee': 'Lebar pelimpah total', 'Debit lubang banjir pada MA Q1000': 'Debit celah pelimpah pada MA Q1000', 'Debit pelimpah pada Q1000': 'Debit pelimpah total pada Q1000' }; // label lembar 26 (Latuppa, celah tanpa lubang banjir) yang beda dari lembar 25
   const KOL03 = { L21: 'C', P1: 'D', B021: 'E' };
   function lubangRevisi(b) { const c = KOL03[b.seriR]; if (!c || !window.WB['03_BENDUNGAN']) return null; const cari = (re) => { const g = window.WB['03_BENDUNGAN']; const r = g.findIndex((x) => x && re.test(String(x[0] || ''))); return r >= 0 ? num(book.A('03_BENDUNGAN', c + (r + 1))) : NaN; };
     return { hn: cari(/^Tinggi ambang lubang di atas dasar/), b: cari(/^Sisi lubang persegi/) }; }
@@ -245,11 +246,11 @@
     const S = b.lembar25 || '25_BENDUNGAN_50M'; const g = window.WB[S];
     const baris = (re) => g.findIndex((x) => x && re.test(String(x[0] || ''))) + 1;
     const hs = r03(b, /^Tinggi mercu pelimpah di atas dasar/), B = r03(b, /^Lebar pelimpah/);
-    const rM = baris(/^Muka air normal MAN di atas dasar/), rL = baris(/^Sisi lubang banjir/), rB = baris(/^Lebar pelimpah ogee/);
+    const rM = baris(/^Muka air normal MAN di atas dasar/), rL = baris(/^Sisi lubang banjir/), rB = baris(/^Lebar pelimpah (ogee|total)/);
     if (rM && isFinite(hs)) book.setA(S, b.kol + rM, hs); if (rL) book.setA(S, b.kol + rL, 0); if (rB && isFinite(B)) book.setA(S, b.kol + rB, B);
     const sr = (st.sumberR = { S, r: {} }).r; const cat = (r, t) => { if (r) sr[r] = t; }; cat(rM, 'Excel desain akhir lembar 03 langkah 3A (MAN = ambang celah pelimpah)'); cat(rL, 'Excel desain akhir lembar 03: tanpa lubang banjir, lubang hanya untuk air baku'); cat(rB, 'Excel desain akhir lembar 03 langkah 3A');
     // tinggi bendungan dan ruang banjir (Excel desain akhir lembar 03 langkah 3A): puncak H, mercu utama pelimpah = MAN + Δz (celah pelimpah selebar b_c setinggi MAN)
-    const H = r03(b, /^Tinggi bendungan \(dasar ke puncak\)/), dz = r03(b, /^Ruang banjir: mercu utama pelimpah di atas MAN/), rH = baris(/^Tinggi bendungan dari dasar sungai/), rS = baris(/^Mercu pelimpah ogee di atas dasar/);
+    const H = r03(b, /^Tinggi bendungan \(dasar ke puncak\)/), dz = r03(b, /^Ruang banjir: mercu utama pelimpah di atas MAN/), rH = baris(/^Tinggi bendungan dari dasar sungai/), rS = baris(/^Mercu pelimpah (ogee|utama) di atas dasar/);
     if (rH && isFinite(H)) book.setA(S, b.kol + rH, H); if (rS && isFinite(hs)) book.setA(S, b.kol + rS, hs + (isFinite(dz) ? dz : 0));
     cat(rH, 'Excel desain akhir lembar 03 langkah 3A (ruang banjir)'); cat(rS, 'Excel desain akhir lembar 03 langkah 3A: mercu utama = MAN + Δz');
     // hasil penelusuran banjir lembar 25 diganti hasil Excel desain akhir lembar 03 langkah 3D (celah + mercu utama + lubang), sehingga jagaan, stabilitas dan muka hilir lembar 25 memakai angka yang sama
@@ -2431,7 +2432,7 @@
   }
   // bendungan urugan bercelah: stabilitas blok mercu utama dan blok celah per m lebar (Excel desain akhir lembar 03 langkah 3J), menggantikan lembar 25 blok K
   function sfMercu3J(b) {
-    const S = '03_BENDUNGAN', g = window.WB[S] || [], nama = { P1: 'P1', B021: 'Bendungan Battang' }[b.seriR]; if (!nama) return null;
+    const S = '03_BENDUNGAN', g = window.WB[S] || [], nama = { L21: 'Latuppa', P1: 'P1', B021: 'Bendungan Battang' }[b.seriR]; if (!nama) return null;
     const A = (i) => String((g[i] || [])[0] || '').trim(), out = []; let info = null;
     g.forEach((row, i0) => {
       const m = new RegExp('^' + nama.replace('.', '\\.') + ': blok (mercu utama|celah)$').exec(A(i0)); if (!m || !row || row[2] !== 'kering') return;
@@ -2711,7 +2712,7 @@
   function teksL(S, r, c) { const g = window.WB[S] && window.WB[S][r - 1]; const v = g ? g[c - 1] : null; const t = v == null ? '' : (typeof v === 'string' && v[0] === '=' ? selL(S, r, c) : v); return typeof t === 'string' ? T(t) : t; }
   // tabel langkah dari lembar Excel: pilih(nomorLangkah, kepala) memberi nomor kolom nilai atau 0 (blok dilewati)
   const baris25 = {}; // nomor baris lembar 25 menurut awal label kolom A (blok A sampai H)
-  function n25(b, lab) { const kc = S25 + '|' + lab; if (!(kc in baris25)) { const g = window.WB[S25] || []; baris25[kc] = g.findIndex((r) => r && typeof r[0] === 'string' && r[0].startsWith(lab)) + 1; } const r = baris25[kc]; return r > 0 ? num(book.A(S25, b.kol + r)) : NaN; }
+  function n25(b, lab) { const kc = S25 + '|' + lab; if (!(kc in baris25)) { const g = window.WB[S25] || [], cari = (l) => g.findIndex((r) => r && typeof r[0] === 'string' && r[0].startsWith(l)) + 1; baris25[kc] = cari(lab) || (ALIAS25[lab] ? cari(ALIAS25[lab]) : 0); } const r = baris25[kc]; return r > 0 ? num(book.A(S25, b.kol + r)) : NaN; }
   function tabelLangkah(S, pilih) {
     const n = window.WB[S].length; let h = '', buka = false, aman = 0, total = 0, col = 0, kep = {}, pertama = true, nL = 0;
     const tutup = () => { if (buka) h += '</table></details>'; buka = false; };
@@ -3537,8 +3538,8 @@
   // ---------- FEM/FEA tumbukan batu (Excel 23_FEM_AIR_BATU) ----------
   // Excel memodelkan 5 bangunan wakil (tabel elemen 24 × 12 di kolom AD ke kanan). Bangunan lain yang sejenis memakai model wakilnya, dengan catatan.
   const S23 = '23_FEM_AIR_BATU';
-  const FEM_TEPAT = { Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', K1: 'Kolam 1 bendung keluar' };
-  const FEM_WAKIL = { bendung: 'Bendung Bb', sabo: 'Sabo L2', checkdam: 'Checkdam tipe', bendungan: 'Latuppa H 21 m', kolam: 'Kolam 1 bendung keluar' };
+  const FEM_TEPAT = { BDL21: 'Pelimpah Latuppa H 50 m', Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', K1: 'Kolam 1 bendung keluar' };
+  const FEM_WAKIL = { bendung: 'Bendung Bb', sabo: 'Sabo L2', checkdam: 'Checkdam tipe', bendungan: 'Pelimpah Latuppa H 50 m', kolam: 'Kolam 1 bendung keluar' };
   function femNama(b) { if (!window.WB[S23] || b.kolamBd) return null; if (FEM_TEPAT[b.id]) return FEM_TEPAT[b.id]; if (b.tipe === 'bendungGerak' || b.tipe === 'bendunganUrugan') return null; return FEM_WAKIL[b.jenis] || null; }
   function femBaris(lab, dari) { // nomor baris Excel: label kolom A yang sama persis, kalau tidak ada yang diawali teks itu
     const G = window.WB[S23]; let awal = 0;
