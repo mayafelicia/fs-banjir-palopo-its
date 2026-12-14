@@ -253,6 +253,7 @@ window.TAMBAHAN = {
     K2: [['18_DETAIL_KOLAM', ['Kolam 2 Latoppo bangunan kolam:', 'Kolam 2 Latoppo:']], sf('Kolam 2 Latoppo pelimpah')],
     KB: [['18_DETAIL_KOLAM', ['Kolam Battang bangunan kolam:', 'Kolam Battang:']], sf('Kolam Battang bendung')],
     TL: [sf('Tebing Latuppa N+T'), ['13_BISHOP', 'Bishop Tebing Latuppa N+T surut:']],
+    BDL21: [fem('Pelimpah Latuppa H 50 m')], P1: [fem('Pelimpah P1 H 54 m')], BA50: [fem('Pelimpah Bendungan Battang H 52 m')],
     MG: [['24_MANGROVE', 'Mangrove Battang sampai Latuppa:']], MGB: [['24_MANGROVE', 'Mangrove Battang sampai Latuppa:']]
   };
   for (const b of window.BANGUNAN) b.cekLain = C[b.id] || [];

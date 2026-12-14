@@ -1,4 +1,12 @@
 window.KAMUS_EN = {
+  "Pelimpah P1 H 54 m": "P1 H 54 m spillway",
+  "Pelimpah Bendungan Battang H 52 m": "Battang Dam H 52 m spillway",
+  "Pelimpah P1 H 54 m: FEM kasus K1": "P1 H 54 m spillway: FEM case K1",
+  "Pelimpah P1 H 54 m: FEM kasus K2": "P1 H 54 m spillway: FEM case K2",
+  "Pelimpah P1 H 54 m: FEM kasus K3": "P1 H 54 m spillway: FEM case K3",
+  "Pelimpah Bendungan Battang H 52 m: FEM kasus K1": "Battang Dam H 52 m spillway: FEM case K1",
+  "Pelimpah Bendungan Battang H 52 m: FEM kasus K2": "Battang Dam H 52 m spillway: FEM case K2",
+  "Pelimpah Bendungan Battang H 52 m: FEM kasus K3": "Battang Dam H 52 m spillway: FEM case K3",
   "Pelimpah Latuppa H 50 m": "Latuppa H 50 m spillway",
   "Pelimpah Latuppa H 50 m: FEM kasus K1": "Latuppa H 50 m spillway: FEM case K1",
   "Pelimpah Latuppa H 50 m: FEM kasus K2": "Latuppa H 50 m spillway: FEM case K2",

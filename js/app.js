@@ -3538,7 +3538,7 @@
   // ---------- FEM/FEA tumbukan batu (Excel 23_FEM_AIR_BATU) ----------
   // Excel memodelkan 5 bangunan wakil (tabel elemen 24 × 12 di kolom AD ke kanan). Bangunan lain yang sejenis memakai model wakilnya, dengan catatan.
   const S23 = '23_FEM_AIR_BATU';
-  const FEM_TEPAT = { BDL21: 'Pelimpah Latuppa H 50 m', Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', K1: 'Kolam 1 bendung keluar' };
+  const FEM_TEPAT = { BDL21: 'Pelimpah Latuppa H 50 m', P1: 'Pelimpah P1 H 54 m', BA50: 'Pelimpah Bendungan Battang H 52 m', Bb: 'Bendung Bb', L2: 'Sabo L2', CD: 'Checkdam tipe', CDB: 'Checkdam tipe', CDT: 'Checkdam tipe', K1: 'Kolam 1 bendung keluar' };
   const FEM_WAKIL = { bendung: 'Bendung Bb', sabo: 'Sabo L2', checkdam: 'Checkdam tipe', bendungan: 'Pelimpah Latuppa H 50 m', kolam: 'Kolam 1 bendung keluar' };
   function femNama(b) { if (!window.WB[S23] || b.kolamBd) return null; if (FEM_TEPAT[b.id]) return FEM_TEPAT[b.id]; if (b.tipe === 'bendungGerak' || b.tipe === 'bendunganUrugan') return null; return FEM_WAKIL[b.jenis] || null; }
   function femBaris(lab, dari) { // nomor baris Excel: label kolom A yang sama persis, kalau tidak ada yang diawali teks itu
