@@ -379,3 +379,30 @@ table.kalk-t tr.rencana td { background: #f6f9fc; font-weight: 600; }
 #panel.mode-mg #reset, #panel.mode-mg #btnMundur, #panel.mode-mg #btnPutar, #panel.mode-mg #waktu, #panel.mode-mg #fwUkurLabel { display: none !important; }
 #kotakMg .t17 td:first-child { width: 62%; }
 #kotakMg ul.cek { max-height: none; }
+
+/* simpan pengaturan dan desain awal (di menu biru tua) */
+.menu .simpan-bar { margin: auto 0 auto auto; display: flex; align-items: center; gap: 6px; }
+.menu .simpan-bar + .pilih-bahasa { margin: auto 0 auto 12px; }
+.simpan-bar button { font: 600 12.5px "Segoe UI", Arial, sans-serif; padding: 5px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #c9d6ea; cursor: pointer; }
+.simpan-bar button:hover { color: #fff; border-color: #fff; }
+.simpan-status { font-size: 12px; color: #c9d6ea; white-space: nowrap; margin-right: 2px; }
+.simpan-status.belum { color: #ffcc80; font-weight: 600; }
+.simpan-status.simpan { color: #a5d6a7; font-weight: 600; }
+.simpan-bar button { white-space: nowrap; }
+@media (max-width: 900px) { .simpan-status { display: none; } .menu { flex-wrap: wrap; } .menu .simpan-bar { margin: 6px 0 6px auto; } .menu .simpan-bar + .pilih-bahasa { margin: 6px 0 6px 10px; } }
+/* kalkulator: ukuran alur kota dan target */
+.kalk-alur { margin: 4px 0 8px; padding: 2px 10px 10px; border: 1px solid #d5e2ef; border-radius: 6px; background: #fafcfe; }
+.kalk-alur .geser { margin: 6px 0; grid-template-columns: 1fr 108px; gap: 2px 10px; }
+.kalk-alur .geser > div:first-child { grid-column: 1 / -1; font-size: 13px; }
+.kalk-alur .geser input[type=range] { width: 100%; }
+.kalk-alur a.buka { font-size: 12px; }
+.kalk-kap { font-size: 12.5px; color: #3c4756; margin: 8px 0; line-height: 1.5; }
+.kalk-target { margin: 4px 0 8px; }
+.tombol-cukup { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; border: 1px solid #0b4f8a; background: #0b4f8a; color: #fff; cursor: pointer; }
+.tombol-cukup:hover { background: #083c69; }
+.kalk-pesan { font-size: 12.5px; color: #23303d; background: #f2f7fc; border-left: 3px solid #0b4f8a; padding: 6px 8px; margin: 8px 0 0; }
+.kalk-lolos { font-size: 13.5px; padding: 8px 10px; border-radius: 6px; margin: 2px 0 6px; }
+.kalk-lolos.ok { background: #edf7ee; color: #1b5e20; }
+.kalk-lolos.tidak { background: #fdeeee; color: #a3221b; }
+table.kalk-t tr.target td { box-shadow: inset 0 -2px 0 #0b4f8a; }
+table.kalk-t tr.target td:first-child { font-weight: 700; }

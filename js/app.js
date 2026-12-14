@@ -4674,8 +4674,71 @@
   // ---------- Kalkulator banjir hilir (Excel desain akhir 10_KALKULATOR: 10A kapasitas dan kala rencana, 10B kriteria,
   // 10C daftar bangunan, 10D pilihan bawaan, 10E debit semua kombinasi + status TERATASI dari rumus Excel) ----------
   const SK = '10_KALKULATOR';
-  const kalk = { das: 'Latuppa', pilih: null, lain: {}, tgl: {} };
+  const kalk = { das: 'Latuppa', pilih: null, lain: {}, tgl: {}, target: {}, pesan: {}, ubah: false };
+  // ---------- pengaturan pengguna: disimpan di peramban (localStorage), dipakai lagi saat web dibuka; Desain awal mengembalikan semuanya ke Excel ----------
+  const KUNCI_SIMPAN = 'fsbanjir_pengaturan_v1';
+  function dataPengaturan() {
+    const isi = (o) => { const r = {}; for (const k in o || {}) { const v = o[k]; if (v === undefined || v === null || v === '' || (typeof v === 'object' && !Object.keys(v).length)) continue; r[k] = v; } return r; };
+    const sel = {}; for (const id in st.selisih) { const s = st.selisih[id] || {}, o = {}; for (const r in s) if (s[r] !== undefined && s[r] !== indeksNol(+r)) o[r] = s[r]; if (Object.keys(o).length) sel[id] = o; }
+    const tepi = {}; for (const id in st.tepi) if (st.tepi[id]) tepi[id] = st.tepi[id];
+    const d = { selisih: sel, tepi, u17: isi(st.u17), kondisi: isi(st.kondisi), jar: isi(st.jar), bish: isi(st.bish), fem: isi(st.fem) };
+    if (kalk.ubah && kalk.pilih) d.kalk = { pilih: kalk.pilih, tgl: kalk.tgl, lain: isi(kalk.lain), target: kalk.target };
+    return d;
+  }
+  const kosongPengaturan = (d) => !d.kalk && ['selisih', 'tepi', 'u17', 'kondisi', 'jar', 'bish', 'fem'].every((k) => !Object.keys(d[k]).length);
+  function bacaSimpan() { try { return localStorage.getItem(KUNCI_SIMPAN); } catch (e) { return null; } }
+  function tandaSimpan() {
+    const el = $('simpanStatus'); if (!el) return; const d = dataPengaturan(), cur = JSON.stringify(d), sv = bacaSimpan(), kos = kosongPengaturan(d);
+    const [t, k] = sv && sv === cur ? (kos ? ['desain awal', 'awal'] : ['pengaturan tersimpan', 'simpan']) : kos ? ['desain awal', 'awal'] : ['perubahan belum disimpan', 'belum'];
+    if (el.dataset.k !== k || el.dataset.l !== LANG) { el.textContent = T(t); el.dataset.k = k; el.dataset.l = LANG; el.className = 'simpan-status ' + k; }
+  }
+  (function muatPengaturan() {
+    let d = null; try { d = JSON.parse(bacaSimpan() || 'null'); } catch (e) { d = null; } if (!d || typeof d !== 'object') return;
+    Object.assign(st.selisih, d.selisih || {}); Object.assign(st.tepi, d.tepi || {}); Object.assign(st.u17, d.u17 || {}); Object.assign(st.kondisi, d.kondisi || {});
+    st.jar = Object.assign(st.jar || {}, d.jar || {}); st.bish = Object.assign(st.bish || {}, d.bish || {}); st.fem = Object.assign(st.fem || {}, d.fem || {});
+    if (d.kalk && d.kalk.pilih) { kalk.pilih = d.kalk.pilih; kalk.tgl = d.kalk.tgl || {}; kalk.lain = d.kalk.lain || {}; kalk.target = d.kalk.target || {}; kalk.ubah = true; }
+  })();
+  function segarHalaman() { if (!$('kalkulator').hidden) isiKalkulator(); else if (!$('tata').hidden && st.b) { bukaBangunan(st.b); daftarStatus(); } }
+  $('btnSimpan').onclick = () => { try { localStorage.setItem(KUNCI_SIMPAN, JSON.stringify(dataPengaturan())); } catch (e) { /* peramban menolak penyimpanan */ } tandaSimpan(); };
+  $('btnAwal').onclick = () => {
+    try { localStorage.removeItem(KUNCI_SIMPAN); } catch (e) { /* abaikan */ }
+    st.selisih = {}; st.tepi = {}; st.u17 = {}; st.kondisi = {}; st.jar = {}; st.bish = {}; st.fem = {}; st.kala = {};
+    kalk.pilih = null; kalk.tgl = {}; kalk.lain = {}; kalk.target = {}; kalk.pesan = {}; kalk.ubah = false;
+    berhenti(); sibuk('Mengembalikan ke desain resmi…', () => { segarHalaman(); tandaSimpan(); });
+  };
+  setInterval(tandaSimpan, 1000); tandaSimpan();
   const KALK_WEB = { FW2: 'FW' }; // kode Excel yang halamannya memakai id lain di web
+  // ukuran alur kota di kalkulator = geser ukuran halaman Tanggul dan normalisasi (DASHBOARD baris 188 sampai 190, disimpan di st.selisih[TL|TB|TT]);
+  // nilainya ditulis ke sel kuning Excel 10A (B_n, Δd, Δt) sehingga kapasitas 10A, kriteria 10B dan status 10E dihitung ulang oleh rumus Excel
+  const ALUR_UKURAN = [[188, 'B_n', 'Lebar dasar normalisasi', 'm'], [189, 'Δd', 'Pendalaman', 'm'], [190, 'Δt', 'Tambahan tanggul di atas jalan', 'm']];
+  const KOL_DAS = { Latuppa: 2, Battang: 3, Boting: 4 };
+  function baris10A(sim) { const g = window.WB[SK] || []; for (let r = 0; r < g.length; r++) { const x = g[r] || []; if (/^LANGKAH 10B/.test(String(x[0] || ''))) break; if (x[1] === sim) return r; } return -1; }
+  function kodeAlur(das) { const b = BANGUNAN.find((x) => x.das === das && x.jenis === 'tanggul'); return b ? b.id : null; }
+  const angkaSel = (x) => { const v = parseFloat(String(x).replace(',', '.')); return isFinite(v) ? v : 0; }; // pilihan selisih di DASHBOARD tersimpan sebagai teks
+  function indeksAlur(kode, r) { const s = (st.selisih[kode] || {})[r]; return s !== undefined && daftarSelisih(r)[s] !== undefined ? s : indeksNol(r); }
+  function kalkPasangAlur() {
+    book.reset();
+    for (const das in KOL_DAS) {
+      const kode = kodeAlur(das), c = KOL_DAS[das]; if (!kode) continue;
+      for (const [r, sim] of ALUR_UKURAN) { const rr = baris10A(sim); if (rr < 0) continue; const v0 = num(book.rawAsli(SK, rr, c)), dv = angkaSel(daftarSelisih(r)[indeksAlur(kode, r)]); if (isFinite(v0) && dv) book.setA(SK, String.fromCharCode(65 + c) + (rr + 1), v0 + dv); }
+    }
+  }
+  function nilai10A(sim, das) { const rr = baris10A(sim); return rr < 0 ? NaN : num(book.get(SK, rr, KOL_DAS[das])); }
+  function lolosSampai(D, R, tg) { let s = null; for (let i = 0; i < D.kala.length; i++) { if (/^TERATASI/.test((tg ? R.stT : R.stE)[i] || '')) s = D.kala[i]; else break; } return s; }
+  // ukuran secukupnya: dari semua pilihan geser ukuran (lebar dasar tidak lebih sempit dari alur eksisting) dipilih kapasitas terkecil yang masih ≥ Q puncak target
+  function kalkSecukupnya(D, das, t) {
+    const kode = kodeAlur(das), c = KOL_DAS[das], i = D.kala.indexOf(t), R = D.komb[kalkKunci(D).kunci]; if (!kode || i < 0 || !R) return null;
+    const Qt = R.Q[i], rQw = baris10A('Q_w'), B0 = nilai10A('B', das), Qe = nilai10A('Q_e', das);
+    const op = ALUR_UKURAN.map(([r]) => daftarSelisih(r).map(angkaSel)), rr = ALUR_UKURAN.map(([, sim]) => baris10A(sim)), v0 = rr.map((x) => num(book.rawAsli(SK, x, c)));
+    const sel = (k, v) => book.setA(SK, String.fromCharCode(65 + c) + (rr[k] + 1), v);
+    let best = null;
+    op[0].forEach((a, ia) => { const Bn = v0[0] + a; if (!(Bn >= B0 - 1e-9)) return; op[1].forEach((b, ib) => { const dd = v0[1] + b; if (dd < -1e-9) return; op[2].forEach((d, id) => { const dt = v0[2] + d; if (dt < -1e-9) return;
+      sel(0, Bn); sel(1, dd); sel(2, dt); const Qw = num(book.get(SK, rQw, c)); if (!(Qw >= Qt - 1e-9)) return;
+      const lebih = (x) => Qw < x.Qw - 1e-6 || (Math.abs(Qw - x.Qw) <= 1e-6 && (Bn < x.Bn || (Bn === x.Bn && dd < x.dd)));
+      if (!best || lebih(best)) best = { ia, ib, id, Qw, Bn, dd, dt }; }); }); });
+    kalkPasangAlur();
+    return { kode, t, Qt, Qe, eks: Qe >= Qt - 1e-9, best };
+  }
   function kalkData() {
     const g = window.WB[SK]; if (!g) return null;
     const tx = (r, c) => { if (c < 0) return ''; const v = book.get(SK, r, c); return v == null ? '' : String(v); };
@@ -4709,7 +4772,7 @@
     const kode = []; for (const x of D.bang) { if (x.das !== kalk.das || !x.red) continue; const v = kalk.pilih[x.das + '|' + x.grup]; if (v === true || v === x.kode) kode.push(x.kode); }
     return { kode, kunci: kalk.das + '|' + (kode.length ? kode.join('+') : 'tanpa bangunan') };
   }
-  function isiKalkulator() { idAktif = null;
+  function isiKalkulator() { idAktif = null; kalkPasangAlur();
     const D = kalkData(); if (!D) { $('kalkDaftar').innerHTML = '<p class="kecil">' + esc(T('Data kalkulator belum ada di Excel.')) + '</p>'; return; }
     kalkAwal(D); $('kalkApa').innerHTML = rumus(Tk(D.apa));
     const dasL = [...new Set(D.bang.map((x) => x.das))];
@@ -4727,14 +4790,41 @@
       } else h += '<label class="kalk-item' + (v ? ' pilih' : '') + '"><input type="checkbox" data-k="' + esc(kunci) + '"' + (v ? ' checked' : '') + '><span class="nama">' + esc(T(x.nama)) + '</span><span class="guna">' + esc(T(x.guna)) + bukaL(x.kode) + '</span></label>';
     }
     if (k.tgl) { const x = B.find((y) => y.kode === k.tgl.kode); if (x) h += '<div class="kalk-grup">' + esc(T('Alur kota (mengubah kapasitas, bukan debit)')) + '</div><label class="kalk-item' + (kalk.tgl[kalk.das] ? ' pilih' : '') + '"><input type="checkbox" data-tgl="1"' + (kalk.tgl[kalk.das] ? ' checked' : '') + '><span class="nama">' + esc(T(x.nama)) + '</span><span class="guna">' + esc(T(x.guna)) + bukaL(x.kode) + '</span></label>'; }
+    if (k.tgl) h += '<div id="kalkAlur" class="kalk-alur"></div>';
     const lain = B.filter((y) => !y.red && !(k.tgl && y.kode === k.tgl.kode));
     if (lain.length) h += '<div class="kalk-grup">' + esc(T('Fungsi lain (tidak mengurangi debit banjir)')) + '</div>' + lain.map((x) => '<label class="kalk-item' + (kalk.lain[x.kode] ? ' pilih' : '') + '"><input type="checkbox" data-lain="' + esc(x.kode) + '"' + (kalk.lain[x.kode] ? ' checked' : '') + '><span class="nama">' + esc(T(x.nama)) + '</span><span class="guna">' + esc(T(x.guna)) + bukaL(x.kode) + '</span></label>').join('');
     $('kalkDaftar').innerHTML = h;
-    $('kalkDaftar').querySelectorAll('input[data-k]').forEach((el) => (el.onchange = () => { kalk.pilih[el.dataset.k] = el.type === 'radio' ? el.value : el.checked; isiKalkulator(); }));
-    $('kalkDaftar').querySelectorAll('input[data-tgl]').forEach((el) => (el.onchange = () => { kalk.tgl[kalk.das] = el.checked; isiKalkulator(); }));
-    $('kalkDaftar').querySelectorAll('input[data-lain]').forEach((el) => (el.onchange = () => { kalk.lain[el.dataset.lain] = el.checked; isiKalkulator(); }));
-    $('kalkDaftar').querySelectorAll('a.buka').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const b = BANGUNAN.find((x) => x.id === a.dataset.id); if (!b) return; berhenti(); dasAktif = b.das; tampilHalaman('tata'); $('namaDas').textContent = b.das; sorotDas(); window.scrollTo(0, 0); sibuk('Membuka bangunan dan menghitung ulang…', () => { if (peta) { peta.invalidateSize(); if (batasDas[b.das]) peta.fitBounds(batasDas[b.das].pad(0.08)); } isiDaftar(); bukaBangunan(b); }); }));
+    $('kalkDaftar').querySelectorAll('input[data-k]').forEach((el) => (el.onchange = () => { kalk.pilih[el.dataset.k] = el.type === 'radio' ? el.value : el.checked; kalk.ubah = true; kalk.pesan = {}; isiKalkulator(); }));
+    $('kalkDaftar').querySelectorAll('input[data-tgl]').forEach((el) => (el.onchange = () => { kalk.tgl[kalk.das] = el.checked; kalk.ubah = true; kalk.pesan = {}; isiKalkulator(); }));
+    $('kalkDaftar').querySelectorAll('input[data-lain]').forEach((el) => (el.onchange = () => { kalk.lain[el.dataset.lain] = el.checked; kalk.ubah = true; isiKalkulator(); }));
+    $('kalkDaftar').querySelectorAll('a.buka').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const b = BANGUNAN.find((x) => x.id === a.dataset.id); if (b) bukaDariKalk(b); }));
+    isiKalkAlur(D);
     kalkHasil(D);
+  }
+  function bukaDariKalk(b) { berhenti(); dasAktif = b.das; tampilHalaman('tata'); $('namaDas').textContent = b.das; sorotDas(); window.scrollTo(0, 0); sibuk('Membuka bangunan dan menghitung ulang…', () => { if (peta) { peta.invalidateSize(); if (batasDas[b.das]) peta.fitBounds(batasDas[b.das].pad(0.08)); } isiDaftar(); bukaBangunan(b); }); }
+  function isiKalkAlur(D) {
+    const das = kalk.das, kode = kodeAlur(das), box = $('kalkAlur'); if (!box) return; if (!kode) { box.innerHTML = ''; return; }
+    const b = BANGUNAN.find((x) => x.id === kode), tg = !!kalk.tgl[das], t = kalk.target[das] || D.rencana;
+    let h = '<div class="kalk-grup">' + esc(T('Ukuran normalisasi dan tanggul alur kota')) + '</div><p class="kecil">' + esc(TF('Ukuran ini sama dengan geser ukuran di halaman {0}: perubahan di sini juga terlihat di sana, dan sebaliknya.', T(b.nama))) + ' <a href="#" class="buka" data-id="' + esc(kode) + '">' + esc(T('lihat bangunan')) + ' ›</a></p>';
+    for (const [r, sim, lab, sat] of ALUR_UKURAN) {
+      const d = daftarSelisih(r); if (!d.length) continue; const i = indeksAlur(kode, r), v = nilai10A(sim, das), dv = angkaSel(d[i]);
+      h += '<div class="geser"><div>' + esc(T(lab)) + ' ' + rumus(sim) + '</div><input type="range" min="0" max="' + (d.length - 1) + '" step="1" value="' + i + '" data-r="' + r + '"><div class="nilai' + (dv ? ' ubah' : '') + '">' + fmt(v) + ' ' + sat + '<span class="kecil">' + (dv ? TF('{0} dari desain', (dv > 0 ? '+' : '') + fmt(dv)) : T('desain resmi')) + '</span></div></div>';
+    }
+    const B0 = nilai10A('B', das), Qe = nilai10A('Q_e', das), Qw = nilai10A('Q_w', das), w = nilai10A('w', das);
+    h += '<div class="kalk-kap">' + TF('Alur eksisting: lebar dasar {0} m, kapasitas {1} m³/s.', fmt(B0, 0), fmt(Qe, 1)) + '<br><b>' + TF('Normalisasi dan tanggul: kapasitas {0} m³/s', fmt(Qw, 1)) + '</b> ' + esc(TF('(sampai puncak tanggul dikurangi jagaan {0} m, rumus Manning Excel 10A)', fmt(w, 1))) + (tg ? '' : '<br><span class="kecil">' + esc(T('Centang Tanggul dan normalisasi di atas agar ukuran ini dipakai pada status.')) + '</span>') + '</div>';
+    h += '<div class="kalk-grup">' + esc(T('Target lolos banjir')) + '</div><div class="pilih-kala kalk-target">' + D.kala.map((k) => '<button data-t="' + k + '" class="' + (k === t ? 'aktif' : '') + '">' + k + (k === D.rencana ? ' · ' + esc(T('rencana')) : '') + '</button>').join('') + '</div>';
+    h += '<button class="tombol-cukup" id="kalkCukup">' + esc(TF('Ukuran secukupnya untuk {0}', t)) + '</button>' + (kalk.pesan[das] ? '<p class="kalk-pesan">' + kalk.pesan[das] + '</p>' : '');
+    box.innerHTML = h;
+    box.querySelectorAll('input[type=range]').forEach((el) => el.addEventListener('input', () => { st.selisih[kode] = st.selisih[kode] || {}; st.selisih[kode][+el.dataset.r] = +el.value; kalk.tgl[das] = true; kalk.ubah = true; kalk.pesan = {}; clearTimeout(kalk.tunda); kalk.tunda = setTimeout(isiKalkulator, 120); }));
+    box.querySelectorAll('.kalk-target button').forEach((bt) => (bt.onclick = () => { kalk.target[das] = bt.dataset.t; kalk.ubah = true; kalk.pesan = {}; isiKalkulator(); }));
+    box.querySelectorAll('a.buka').forEach((a) => (a.onclick = (e) => { e.preventDefault(); const bb = BANGUNAN.find((x) => x.id === a.dataset.id); if (bb) bukaDariKalk(bb); }));
+    $('kalkCukup').onclick = () => {
+      const H = kalkSecukupnya(D, das, t); if (!H) return; kalk.ubah = true;
+      if (H.eks) { kalk.tgl[das] = false; st.selisih[kode] = {}; kalk.pesan[das] = esc(TF('Dengan bangunan pilihan, debit {0} = {1} m³/s sudah tertampung alur eksisting ({2} m³/s): normalisasi dan tanggul tidak diperlukan untuk target ini.', t, fmt(H.Qt, 1), fmt(H.Qe, 1))); }
+      else if (H.best) { kalk.tgl[das] = true; st.selisih[kode] = { 188: H.best.ia, 189: H.best.ib, 190: H.best.id }; kalk.pesan[das] = esc(TF('Ukuran terkecil yang masih menampung {0} = {1} m³/s: lebar dasar {2} m, pendalaman {3} m, tambahan tanggul {4} m, kapasitas {5} m³/s.', t, fmt(H.Qt, 1), fmt(H.best.Bn), fmt(H.best.dd), fmt(H.best.dt), fmt(H.best.Qw, 1))); }
+      else kalk.pesan[das] = '<span class="status-tidak">' + esc(TF('Debit {0} = {1} m³/s belum tertampung walau memakai ukuran terbesar yang tersedia. Tambah bangunan pengurang debit di daftar kiri.', t, fmt(H.Qt, 1))) + '</span>';
+      isiKalkulator();
+    };
   }
   function kalkHasil(D) {
     const { kode, kunci } = kalkKunci(D), R = D.komb[kunci], R0 = D.komb[kalk.das + '|tanpa bangunan'], k = D.krit[kalk.das] || {}, tg = !!(k.tgl && kalk.tgl[kalk.das]), kr = tg ? k.tgl : k.eks;
@@ -4746,9 +4836,13 @@
     D.kala.forEach((t, i) => {
       const st0 = (tg ? R.stT : R.stE)[i], ok = /^TERATASI/.test(st0), red = R0.Q[i] > 0 ? (R0.Q[i] - R.Q[i]) / R0.Q[i] : 0;
       const peran = t === D.rencana ? ' <span class="kecil">(' + esc(T('rencana')) + ')</span>' : t === D.periksa ? ' <span class="kecil">(' + esc(T('pemeriksaan')) + ')</span>' : '';
-      h += '<tr' + (t === D.rencana || t === D.periksa ? ' class="rencana"' : '') + '><td>' + t + peran + '</td><td>' + fmt(R0.Q[i], 1) + '</td><td>' + fmt(R.Q[i], 1) + '</td><td>' + fmt(Math.max(0, red) * 100, 1) + ' %</td><td>' + fmt(kr.Qk, 1) + '</td><td><span class="' + (ok ? 'status-ok' : 'status-tidak') + '">' + esc(T(st0 || '–')) + '</span></td></tr>';
+      h += '<tr class="' + (t === D.rencana || t === D.periksa ? 'rencana' : '') + (t === (kalk.target[kalk.das] || D.rencana) ? ' target' : '') + '"><td>' + t + peran + '</td><td>' + fmt(R0.Q[i], 1) + '</td><td>' + fmt(R.Q[i], 1) + '</td><td>' + fmt(Math.max(0, red) * 100, 1) + ' %</td><td>' + fmt(kr.Qk, 1) + '</td><td><span class="' + (ok ? 'status-ok' : 'status-tidak') + '">' + esc(T(st0 || '–')) + '</span></td></tr>';
     });
     h += '</table>'; $('kalkTabel').innerHTML = h;
+    { const tt = kalk.target[kalk.das] || D.rencana, it = D.kala.indexOf(tt), ls = lolosSampai(D, R, tg), okT = it >= 0 && /^TERATASI/.test((tg ? R.stT : R.stE)[it] || '');
+      const diubah = kode.filter((c) => { const id = KALK_WEB[c] || c, s = st.selisih[id] || {}; return Object.keys(s).some((r) => Math.abs(angkaSel(daftarSelisih(+r)[s[r]])) > 1e-9) || Math.abs(st.tepi[id] || 0) > 1e-9; });
+      $('kalkLolos').innerHTML = '<div class="kalk-lolos ' + (okT ? 'ok' : 'tidak') + '"><b>' + esc(TF('Target {0}: {1}', tt, T(okT ? 'TERATASI' : 'TIDAK TERATASI'))) + '</b>. ' + esc(ls ? TF('Dengan pilihan ini alur kota lolos sampai {0}.', ls) : T('Dengan pilihan ini alur kota belum lolos Q2.')) + '</div>' +
+        (diubah.length ? '<p class="kecil">' + esc(TF('Ukuran {0} diubah di halaman bangunannya. Debit hilir di tabel ini adalah hasil penelusuran banjir Excel dengan ukuran desain; pengaruh perubahan ukuran itu terlihat pada debit keluar di halaman bangunannya.', diubah.map((c) => namaK(c)).join(', '))) + '</p>' : ''); }
     $('kalkLegenda').innerHTML = '<span><i style="background:#257de0"></i>' + esc(T('tanpa bangunan')) + '</span><span><i style="background:#f47230"></i>' + esc(T('dengan bangunan pilihan')) + '</span><span><i style="background:#3c4756;height:2px"></i>' + esc(T('kapasitas alur kota')) + '</span>';
     kalk.grafik = { D, R, R0, kr }; gambarKalk();
     const lain = D.bang.filter((x) => x.das === kalk.das && !x.red && kalk.lain[x.kode]);

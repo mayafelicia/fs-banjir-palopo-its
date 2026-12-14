@@ -25,6 +25,7 @@
     <button data-das="Battang">DAS Battang</button>
     <button data-das="Boting">DAS Boting</button>
     <button data-das="kalkulator">Kalkulator</button>
+    <div class="simpan-bar" id="simpanBar"><span class="simpan-status" id="simpanStatus"></span><button id="btnSimpan" title="Simpan semua ukuran dan pilihan kalkulator di peramban ini">Simpan pengaturan</button><button id="btnAwal" title="Kembalikan semua ukuran dan pilihan ke desain awal, pengaturan tersimpan dihapus">Desain awal</button></div>
     <div class="pilih-bahasa" id="pilihBahasa" title="Bahasa / Language"><button data-lang="id" class="aktif">ID</button><button data-lang="en">EN</button></div>
   </nav>
 </header>
@@ -77,6 +78,7 @@
       <div class="kotak kalk-hasil">
         <div class="sub">Debit puncak di titik kontrol hilir <span class="kecil" id="kalkTitik"></span></div>
         <div class="kalk-kombinasi" id="kalkKombinasi"></div>
+        <div id="kalkLolos"></div>
         <div id="kalkTabel"></div>
         <div class="legenda" id="kalkLegenda"></div>
         <div class="gambar-bungkus"><canvas id="kalkGrafik" class="grafik grafik-kalk"></canvas><div class="fem-tip" id="kalkTip" hidden></div></div>
