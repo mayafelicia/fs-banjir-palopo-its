@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feasibility Study Penanggulangan Banjir Kota Palopo</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="kepala">
+  <div class="kepala-atas">
+    <div class="logo-kiri">
+      <img src="img/logo_sulsel.png" alt="Logo Provinsi Sulawesi Selatan">
+      <img src="img/logo_dkpu_its.png" alt="Logo DKPU Institut Teknologi Sepuluh Nopember">
+    </div>
+    <div class="judul">
+      <h1>Feasibility Study Penanggulangan Banjir Kota Palopo</h1>
+      <p>Desain bangunan pengendali banjir dan sedimen DAS Latuppa, Battang dan Boting, Sulawesi Selatan</p>
+    </div>
+  </div>
+  <nav class="menu" id="dasTab">
+    <button class="aktif" data-das="beranda">Beranda</button>
+    <button data-das="Latuppa">DAS Latuppa</button>
+    <button data-das="Battang">DAS Battang</button>
+    <button data-das="Boting">DAS Boting</button>
+    <button data-das="kalkulator">Kalkulator</button>
+    <div class="pilih-bahasa" id="pilihBahasa" title="Bahasa / Language"><button data-lang="id" class="aktif">ID</button><button data-lang="en">EN</button></div>
+  </nav>
+</header>
+<section class="beranda" id="beranda">
+  <div class="beranda-isi">
+    <div class="pembuka">
+      <p class="label">Hasil desain</p>
+      <h2>Penanggulangan banjir dan sedimen tiga sungai di Kota Palopo</h2>
+      <p>Selamat datang. Web ini memperkenalkan hasil Feasibility Study Penanggulangan Banjir Kota Palopo di tiga DAS, yaitu Latuppa, Battang dan Boting. Di sini Anda dapat mengenal bangunan pengendali banjir yang direncanakan, seperti bendung, sabo, checkdam, bendungan, kolam retensi, floodway dan tanggul, serta melihat bagaimana air banjir melewatinya. Pilih DAS di menu atas untuk mulai menjelajah.</p>
+    </div>
+    <div class="kartu-das" id="kartuDas"></div>
+    <div class="beranda-dua">
+      <div class="blok">
+        <h3>Cara memakai</h3>
+        <ol>
+          <li>Pilih DAS di menu atas atau di kartu di atas.</li>
+          <li>Pilih bangunan di peta atau di daftar.</li>
+          <li>Tekan <b>Putar banjir</b> untuk melihat air naik dan turun selama banjir.</li>
+          <li>Ubah ukuran bangunan. Gambar, angka dan status langsung berubah.</li>
+          <li>Tekan <b>Kembali ke desain</b> untuk kembali ke desain resmi.</li>
+        </ol>
+      </div>
+      <div class="blok">
+        <h3>Dasar hitungan</h3>
+        <ul>
+          <li>Debit rencana: HEC-HMS 4.14, hujan Mononobe 4 jam</li>
+          <li>Bendung dan kolam olak: KP-02 (2013)</li>
+          <li>Sabo dam dan checkdam: JICA (2010), SNI 2851:2015</li>
+          <li>Bendungan dan lereng: USBR (1987), SNI 8460:2017, Bishop (1955)</li>
+          <li>Gempa: PuSGeN (2022)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="kalkulator" id="kalkulator" hidden>
+  <div class="kalk-isi">
+    <div class="kalk-kepala">
+      <p class="label">Kalkulator</p>
+      <h2>Pilih bangunan, lihat debit banjir di hilir</h2>
+      <p class="kecil" id="kalkApa"></p>
+    </div>
+    <div class="pilih-kala kalk-das" id="kalkDas"></div>
+    <div class="kalk-dua">
+      <div class="kotak kalk-pilih">
+        <div class="sub">Bangunan yang dibangun</div>
+        <div id="kalkDaftar"></div>
+      </div>
+      <div class="kotak kalk-hasil">
+        <div class="sub">Debit puncak di titik kontrol hilir <span class="kecil" id="kalkTitik"></span></div>
+        <div class="kalk-kombinasi" id="kalkKombinasi"></div>
+        <div id="kalkTabel"></div>
+        <div class="legenda" id="kalkLegenda"></div>
+        <div class="gambar-bungkus"><canvas id="kalkGrafik" class="grafik grafik-kalk"></canvas><div class="fem-tip" id="kalkTip" hidden></div></div>
+        <div id="kalkLain"></div>
+        <div id="kalkKriteria"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="muat-layar" id="muat"><div class="muat-kotak"><div class="pemutar"></div><div class="muat-judul">Sedang memuat…</div><div class="muat-teks" id="muatTeks">Membaca rumus Excel desain dan menghitung ulang semua angka…</div><div class="muat-bar"><i></i></div></div></div>
+<div class="sibuk" id="sibuk" hidden role="status" aria-live="polite"><div class="sibuk-kartu"><div class="pemutar"></div><span id="sibukTeks">Menghitung…</span></div></div>
+
+<main class="tata" id="tata" hidden>
+  <section class="kiri">
+    <div class="kotak peta-kotak">
+      <div class="kotak-judul">Peta lokasi bangunan <span class="kecil">klik bangunan untuk membuka</span></div>
+      <div id="peta"></div>
+      <div class="legenda-peta" id="legendaPeta"></div>
+    </div>
+    <div class="kotak">
+      <div class="kotak-judul">Daftar bangunan DAS <span id="namaDas">Latuppa</span></div>
+      <ul class="daftar" id="daftar"></ul>
+    </div>
+  </section>
+
+  <section class="kanan">
+    <div class="kotak" id="panel">
+      <div class="panel-kepala">
+        <div>
+          <div class="jenis" id="pJenis"></div>
+          <h2 id="pNama"></h2>
+        </div>
+        <button class="tombol-reset" id="reset" title="Kembalikan semua ukuran ke desain resmi">↺ Kembali ke desain</button>
+      </div>
+      <p class="apa" id="pApa"></p>
+
+      <div class="status" id="status"></div>
+
+      <div class="kotak-dalam" id="kotakKala">
+        <div class="sub">Besar banjir yang dilihat</div>
+        <div class="pilih-kala" id="pilihKala"></div>
+        <p class="kecil" id="ketKala"></p>
+        <div id="kotakKondisi" hidden>
+          <div class="sub">Kondisi tampungan</div>
+          <div class="pilih-kala" id="pilihKondisi"></div>
+          <p class="kecil" id="ketKondisi"></p>
+        </div>
+      </div>
+
+      <div id="kotakBagianKolam" class="tab-bagian" hidden>
+        <span class="sub">Bagian yang dilihat</span>
+        <div class="pilih-kala" id="pilihBagianKolam"></div>
+      </div>
+      <div id="kotakBagianDam" class="tab-bagian" hidden>
+        <span class="sub">Bagian yang dilihat</span>
+        <div class="pilih-kala" id="pilihBagianDam"></div>
+      </div>
+      <div id="kotakBagianBd" class="tab-bagian" hidden>
+        <span class="sub">Bagian yang dilihat</span>
+        <div class="pilih-kala" id="pilihBagianBd"></div>
+      </div>
+      <div id="kotakBagianMg" class="tab-bagian">
+        <span class="sub">Bagian yang dilihat</span>
+        <div class="pilih-kala" id="pilihBagianMg"></div>
+      </div>
+      <div class="gambar-bungkus">
+        <canvas id="kanvas"></canvas>
+        <div class="kanvas-info" id="kInfo"></div>
+      </div>
+      <div class="legenda" id="legenda"></div>
+      <p class="kecil" id="pGambar"></p>
+
+      <div class="putar">
+        <button id="btnMundur" class="tombol-reset" title="Putar mundur (rewind)">◀◀ Mundur</button>
+        <button id="btnPutar" class="tombol-utama">▶ Putar banjir</button>
+        <label class="kecil">Kecepatan
+          <select id="kecepatan"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+        </label>
+        <label class="kecil"><input type="checkbox" id="cekUkuran"> <span>Tampilkan ukuran</span></label>
+        <label class="kecil"><input type="checkbox" id="cekMukaAir"> <span>Ukuran muka air</span></label>
+        <label class="kecil" id="fwUkurLabel" hidden>Titik ukur timbunan <input type="range" id="fwUkur" min="0" max="4862" step="10"> <b id="fwUkurNilai"></b></label>
+        <div class="waktu" id="waktu"></div>
+      </div>
+      <p class="kecil petunjuk-grafik">Klik atau geser di grafik untuk memajukan atau memundurkan waktu.</p>
+      <p class="kecil" id="ketGrafik"></p>
+      <canvas id="grafik" class="grafik"></canvas>
+      <div id="kotakCaraUtama"></div>
+      <div class="kotak-dalam" id="kotakMg"></div>
+
+      <div class="kotak-dalam reduksi" id="kotakReduksi" hidden>
+        <div class="sub" id="redJudul">Reduksi debit banjir oleh bangunan ini</div>
+        <div id="redIsi"></div>
+        <div class="red-grafik" id="redA" hidden><div class="sub kecil" id="redJudulA"></div><div class="legenda red-leg" id="redLegA"></div><div class="gambar-bungkus"><canvas id="grafikRedA" class="grafik grafik-red"></canvas><div class="fem-tip" id="redTipA" hidden></div></div><p class="kecil" id="redKetA"></p></div>
+        <div class="red-grafik" id="redB" hidden><div class="sub kecil" id="redJudulB"></div><div class="legenda red-leg" id="redLegB"></div><div class="gambar-bungkus"><canvas id="grafikRedB" class="grafik grafik-red"></canvas><div class="fem-tip" id="redTipB" hidden></div></div><p class="kecil" id="redKetB"></p></div>
+      </div>
+
+      <div class="kotak-dalam sedimen" id="kotakSedimen" hidden>
+        <div class="sub" id="sedJudul">Lama sampai tampungan penuh sedimen</div>
+        <p class="kecil" id="sedKet"></p>
+        <div class="gambar-bungkus"><canvas id="kanvasSed" class="grafik grafik-sed"></canvas></div>
+        <div class="sed-kendali"><button type="button" id="sedPutar" class="tombol-kecil">▶ Putar tahun</button><input type="range" id="sedTahun" min="0" max="300" step="1" value="10" aria-label="Tahun ke"><span id="sedBaca" class="kecil"></span></div>
+        <div id="sedIsi"></div>
+      </div>
+
+      <div class="kotak-dalam runtuh" id="kotakRuntuh" hidden>
+        <div class="sub" id="runtuhJudul">Keruntuhan bendungan (dam break) dan dampak di hilir</div>
+        <div id="runtuhIsi"></div>
+      </div>
+
+      <div class="kotak-dalam cfd" id="kotakCfd">
+        <div class="sub">Hasil CFD: pola aliran 2D <span class="kecil">rumus yang sama dengan lembar 20, 21 dan 22 di Excel, bentuk bangunan mengikuti gambar di atas, dihitung langsung di browser</span></div>
+        <p class="kecil" id="cfdBagianKet" hidden></p>
+        <p class="kecil" id="cfdApa">CFD (Computational Fluid Dynamics) menghitung arah dan kecepatan air di setiap titik kecil di sekitar bangunan. Dari sini terlihat di mana air paling deras, di mana terjadi pusaran, dan di mana sedimen mengendap.</p>
+        <div class="cfd-kontrol">
+          <label id="cfdBagianL" hidden>Bagian kolam <select id="cfdBagian"><option value="in">inlet (bagian masuk)</option><option value="ko">kolam (denah mulut masuk dan tampungan)</option><option value="ou">outlet (bagian keluar)</option></select></label>
+          <label>Tampak <select id="cfdTampak"><option value="1">samping (potongan memanjang)</option><option value="2">atas (denah)</option></select></label>
+          <label>Warna <select id="cfdTampil"><option value="1">kecepatan air</option><option value="2">konsentrasi sedimen</option><option value="3">garis arus</option><option value="4">pusaran (vortisitas)</option><option value="5">tebal endapan (tampak atas)</option></select></label>
+          <span class="kecil" id="cfdKalaKet"></span>
+          <label><input type="checkbox" id="cfdDin" checked> muka air bergerak</label>
+          <button id="cfdPutar" class="tombol-utama">▶ Jalankan CFD</button>
+          <label>Kecepatan <select id="cfdLaju"><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select> <span class="kecil" id="cfdLajuNyata"></span></label>
+          <button id="cfdUlang" class="tombol-reset">↺ Ulang</button>
+        </div>
+        <div class="gambar-bungkus"><canvas id="kanvasCfd"></canvas><div class="kanvas-info" id="cfdInfo"></div><div class="fem-tip cfd-tip" id="cfdTip" hidden></div></div>
+        <div class="cfd-legenda" id="cfdLegenda"></div>
+        <canvas id="grafikCfd" class="grafik"></canvas>
+        <p class="kecil" id="cfdKet"></p>
+      </div>
+      <div class="kotak-dalam fem" id="kotakFem" hidden>
+        <div class="sub">FEM/FEA: tubuh bangunan kena tumbukan batu <span class="kecil">lembar 23 Excel, elemen hingga 2D 24 × 12, dihitung ulang langsung saat batu diubah</span> <span class="kecil" id="femRingkas"></span></div>
+        <p class="kecil" id="femApa"></p>
+        <p class="kecil fem-wakil" id="femWakil" hidden></p>
+        <div class="cfd-kontrol fem-kontrol">
+          <label>Jenis batu <select id="femJenis"></select></label>
+          <label>Ukuran batu D <input type="range" id="femD" min="0.2" max="2" step="0.05"> <b id="femDNilai"></b> <span id="femBerat" class="kecil"></span></label>
+          <label id="femYLabel">Tinggi titik tumbukan (K2) <input type="range" id="femY" min="0" max="5" step="0.1"> <b id="femYNilai"></b></label>
+          <label>Kasus <select id="femKasus"><option value="K2">K2: banjir + batu menumbuk muka hulu</option><option value="K3">K3: banjir + batu jatuh di puncak</option><option value="K1">K1: banjir + endapan, tanpa batu</option></select></label>
+          <label>Tegangan <select id="femSigma"><option value="1">σ1 (tarik terbesar)</option><option value="3">σ3 (tekan terbesar)</option></select></label>
+          <button id="femUlang" class="tombol-reset">↺ Batu desain</button>
+        </div>
+        <p class="fem-ket" id="femKet"></p>
+        <div class="gambar-bungkus"><canvas id="kanvasFem"></canvas><div class="kanvas-info" id="femInfo"></div><div class="fem-tip" id="femTip" hidden></div></div>
+        <div id="femHasil"></div>
+        <details><summary><b>Langkah hitungan lengkap dari Excel lembar 23</b></summary><div id="femLangkah"></div></details>
+      </div>
+      <div class="kotak-dalam" id="kotakTanpaFem" hidden><div class="sub">FEM/FEA tumbukan batu</div><p class="kecil">Excel lembar 23 memodelkan FEM tumbukan batu untuk tubuh bendung, sabo, checkdam, bendungan dan bendung keluar kolam. Bangunan ini tidak dimodelkan di lembar itu.</p></div>
+      <div class="kotak-dalam" id="kotakTanpaCfd" hidden><div class="sub">Hasil CFD</div><p class="kecil">Excel desain tidak memuat model CFD untuk bangunan ini (CFD dibuat untuk bendung, sabo, checkdam, bendungan, bendung gerak dan inlet floodway).</p></div>
+
+      <div class="kontrol-grid">
+        <div class="kotak-dalam" id="kotakTepi">
+          <div class="sub" id="tepiJudul"></div>
+          <input type="range" id="tepi" min="-3" max="3" step="0.1" value="0">
+          <div class="nilai-geser"><span id="tepiNilai"></span><span class="kecil" id="tepiSelisih"></span></div>
+          <p class="kecil" id="tepiApa"></p>
+        </div>
+      </div>
+
+      <div class="kotak-dalam" id="kotakUkuran">
+        <div class="sub">Ukuran bangunan (sama dengan pilihan di DASHBOARD Excel)</div>
+        <div id="ukuran"></div>
+      </div>
+      <nav class="lompat" id="lompat"></nav>
+
+      <div class="dua-kolom">
+        <div class="kotak-dalam">
+          <div class="sub">Angka utama <label class="kecil kanan"><input type="checkbox" id="cekKet" checked> <span>rumus dan sumber</span></label></div>
+          <table class="angka" id="angka"></table>
+        </div>
+        <div class="kotak-dalam" id="kotakCekSemua">
+          <div class="sub">Pemeriksaan keamanan dari Excel <span class="kecil" id="cekRingkas"></span></div>
+          <ul class="cek" id="cek"></ul>
+        </div>
+      </div>
+
+      <div class="kotak-dalam tambahan" id="kotakTambahan">
+        <div class="sub">Analisis tambahan dari Excel (lembar 17: solusi cek, sensitivitas, gerusan, degradasi, O&amp;P) <span class="kecil" id="tambahanRingkas"></span></div>
+        <p class="kecil">Kotak isian berwarna kuning sama dengan sel kuning di Excel dan boleh diubah. Hasil di bawahnya langsung dihitung ulang. Tombol Reset mengembalikan semua isian ke nilai Excel.</p>
+        <div class="isi17"></div>
+      </div>
+      <div class="kotak-dalam tambahan" id="kotakKolam" hidden>
+        <div class="sub">Detail bangunan kolam (lembar 18: muka air, kolam olak, rembesan, stabilitas, lindungan hilir, tanggul) <span class="kecil" id="kolamRingkas"></span></div>
+        <p class="kecil">Angka dihitung langsung dari rumus Excel lembar 18. Gambar kerja di bawah memperlihatkan denah dan potongan bangunannya.</p>
+        <div class="isi18"></div>
+      </div>
+      <div class="kotak-dalam tambahan" id="kotakKondisiTabel" hidden>
+        <div class="sub">Bangunan baru dibanding penuh endapan (seberapa efektif menahan sedimen)</div>
+        <p class="kecil">Angka dihitung langsung dari rumus Excel dan ikut pilihan kondisi tampungan di atas.</p>
+        <div id="kondisiTabel"></div>
+      </div>
+      <div class="kotak-dalam tambahan" id="kotakFwL" hidden>
+        <div class="sub">Potongan melintang pipa floodway (gambar dari Excel lembar 90, panel 09)</div>
+        <p class="kecil">Pipa RCP D 2,5 m ditanam di bawah permukiman dengan timbunan di atas pipa. Rumah di atas rute dibongkar sementara saat pemasangan dan boleh dibangun kembali sebagai rumah panggung. Garis diambil langsung dari panel gambar Excel, jadi ikut berubah bila ukuran di Excel diubah.</p>
+        <div class="sub kecil" id="fwLJudul1"></div><canvas id="kanvasFwL1" class="kanvas-statis"></canvas>
+        <div class="sub kecil" id="fwLJudul2"></div><canvas id="kanvasFwL2" class="kanvas-statis"></canvas>
+      </div>
+      <div class="kotak-dalam tambahan" id="kotakSumur" hidden>
+        <div class="sub">Sumur resapan 2 × 2 × 2 m kosong tanpa kerikil (lembar 04 langkah 4) <span class="kecil" id="sumurRingkas"></span></div>
+        <p class="kecil">Air dari kolam checkdam masuk ke sumur yang kosong (dinding batako porus, dasar tanah asli), lalu meresap ke tanah. Tujuan utamanya konservasi air (imbuhan air tanah). Angka dihitung langsung dari rumus Excel.</p>
+        <div class="kendali-jaring kendali-sumur">
+          <button id="sumurPutar" class="tombol-utama">▶ Putar</button>
+          <label>Kecepatan <select id="sumurLaju"><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+          <label>Waktu sejak hujan mulai <input type="range" id="sumurWaktu" min="0" max="48" step="0.1" value="0"> <b id="sumurT"></b></label>
+        </div>
+        <div class="gambar-bungkus"><canvas id="kanvasSumur"></canvas><div class="fem-tip" id="sumurTip" hidden></div></div>
+        <div class="kanvas-info sumur-info" id="sumurInfo"></div>
+        <div class="gambar-bungkus"><canvas id="grafikSumur"></canvas></div>
+        <div class="isiSumur"></div>
+      </div>
+      <div class="kotak-dalam tambahan" id="kotakDrain" hidden>
+        <div class="sub">Drainase, parit halang dan koperan (lembar 19) <span class="kecil" id="drainRingkas"></span></div>
+        <p class="kecil">Lubang drainase dan suling suling menurunkan gaya angkat air di bawah bangunan; parit halang, koperan dan fondasi yang tertanam dalam memperpanjang jalur rembesan. Bendungan beton Latuppa kini tanpa tirai injeksi: fondasi tertanam 10 m dan drainase dari galeri di tubuh bendungan. Angka dihitung langsung dari rumus Excel lembar 19.</p>
+        <div class="isi19"></div>
+      </div>
+      <div id="kotakLainWadah"></div>
+      <div class="kotak-dalam" id="kotakJaring" hidden>
+        <div class="sub">Jaring alir rembesan di bawah lantai (lembar 15) <span class="kecil" id="jaringRingkas"></span></div>
+        <p class="kecil">Garis merah = garis aliran (lintasan air), garis biru = garis ekipotensial (tinggi energi sama). Kotak kuning = kotak terpilih, tabung biru di atasnya = pipa piezometer yang menunjukkan tinggi tekanan air di titik itu. Pilihan di bawah sama dengan PANEL KENDALI di Excel.</p>
+        <div class="kendali-jaring" id="kendaliJaring"></div>
+        <div class="gambar-bungkus"><canvas id="kanvasJaring"></canvas></div>
+        <div class="isiJaring"></div>
+      </div>
+      <div class="kotak-dalam" id="kotakStab" hidden>
+        <div class="sub">Stabilitas guling, geser, eksentrisitas dan daya dukung <span class="kecil" id="stabRingkas"></span></div>
+        <p class="kecil">Diagram gaya per meter lebar dari Excel desain. Panah biru = gaya air, abu = berat sendiri, hijau = gaya angkat (uplift), oranye = gempa atau debris, merah = resultan yang menembus dasar. Daerah kuning di dasar = sepertiga tengah (resultan sebaiknya jatuh di sini supaya seluruh dasar tertekan). Pilih kasus beban di bawah.</p>
+        <div id="ringkasSF"></div>
+        <div class="kendali-jaring" id="kasusStab"></div>
+        <div class="gambar-bungkus"><canvas id="kanvasStab"></canvas></div>
+        <div class="kartu-cek" id="cekStab"></div>
+        <div class="isiStab"></div>
+      </div>
+      <div class="kotak-dalam" id="kotakBishop" hidden>
+        <div class="sub">Stabilitas lereng metode Bishop (lembar 13) <span class="kecil" id="bishopRingkas"></span></div>
+        <p class="kecil">Lingkaran merah = bidang longsor yang dicek, kotak tegak = irisan yang memotong tubuh. Gambar diperbesar ke lereng yang ditinjau. Warna irisan menunjukkan bagian yang jenuh air (biru) dan kering (cokelat). Geser pusat lingkaran atau jari jarinya untuk mencari FK terkecil, sama seperti sel kuning di Excel.</p>
+        <div class="kendali-jaring" id="kendaliBishop"></div>
+        <div class="gambar-bungkus"><canvas id="kanvasBishop"></canvas></div>
+        <p class="kecil" id="bishopCatatan"></p>
+        <div class="isiBishop"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="kaki">
+  Sumber hitungan: Analisis_Desain_Bangunan_Opsi_Kombinasi_Latuppa_Battang_Boting.xlsx (HEC-HMS 4.14, KP-02 2013, SNI 2851:2015, JICA 2010, USBR 1987).
+  Peta: KMZ rencana bangunan. Animasi bersifat ilustrasi; angka dan status mengikuti Excel.
+</footer>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data/wb.js"></script>
+<script src="data/wbr.js"></script>
+<script src="data/wbp.js"></script>
+<script src="data/peta.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/cfd.js"></script>
+<script src="js/struktur.js"></script>
+<script src="js/bahasa.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
